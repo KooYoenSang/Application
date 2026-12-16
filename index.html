@@ -1,0 +1,2334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e293b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="보이스루프" />
+  <title>보이스루프 - 오프라인 어학 쉐도잉 & 문장 반복 플레이어</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-light: #334155;
+      --surface-hover: #475569;
+      --primary: #38bdf8;
+      --primary-dark: #0284c7;
+      --accent: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+      max-width: 720px;
+      margin: 0 auto;
+      padding-bottom: 90px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; color: var(--primary); letter-spacing: -0.02em; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      font-weight: 600;
+    }
+    .badge.offline {
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--warn);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+    .install-btn {
+      background: var(--primary);
+      color: #0f172a;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: none;
+      white-space: nowrap;
+    }
+
+    /* Mode Switcher */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface);
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .mode-tab {
+      padding: 11px 8px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.94rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .mode-tab.active {
+      background: var(--primary);
+      color: #0f172a;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.25);
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+    }
+    .card-title {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Single-Row Active Settings Summary Bar */
+    .active-summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-bottom: 12px;
+      padding: 6px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+    }
+    .summary-chip {
+      background: var(--surface-light);
+      color: var(--text-muted);
+      padding: 4px 3px;
+      border-radius: 6px;
+      font-size: clamp(0.66rem, 2.6vw, 0.76rem);
+      font-weight: 600;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.03em;
+    }
+    .summary-chip strong {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    /* Now Playing */
+    .status-banner {
+      text-align: center;
+      padding: 15px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      margin-bottom: 14px;
+    }
+    .phase-pill {
+      display: inline-block;
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      background: var(--surface-light);
+      color: var(--text);
+    }
+    .phase-pill.listening { background: rgba(56, 189, 248, 0.2); color: var(--primary); }
+    .phase-pill.shadowing { background: rgba(52, 211, 153, 0.2); color: var(--accent); }
+    .phase-pill.finished { background: rgba(251, 191, 36, 0.2); color: #fbbf24; font-size: 0.95rem; padding: 6px 16px; }
+    .track-name {
+      font-size: 1.05rem;
+      font-weight: 700;
+      word-break: break-all;
+      margin-bottom: 4px;
+    }
+    .timing-report { margin-top: 6px; font-size: 0.8rem; line-height: 1.45; color: #cbd5e1; text-align: center; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+    .repeat-counter {
+      font-size: 0.9rem;
+      color: var(--warn);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Progress Bar */
+    .progress-wrap { margin-bottom: 14px; }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-light);
+      border-radius: 999px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.08s linear;
+    }
+    .progress-fill.shadowing { background: var(--accent); }
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Equal 4-Column Controls Grid */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 8px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      background: var(--surface-light);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn:active { transform: scale(0.96); }
+
+    .ctrl-btn {
+      flex-direction: column;
+      gap: 4px;
+      padding: 11px 4px;
+      min-height: 60px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .ctrl-icon {
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ctrl-icon svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+    .ctrl-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      line-height: 1.1;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #0f172a;
+      border-color: transparent;
+      box-shadow: 0 3px 10px rgba(56, 189, 248, 0.25);
+    }
+    .btn-primary:hover { background: #7dd3fc; }
+
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.16);
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+    .btn-danger:hover { background: rgba(248, 113, 113, 0.26); }
+
+    /* Total Time Estimation */
+    .estimate-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(51, 65, 85, 0.5);
+      padding: 11px 12px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+    }
+    .estimate-item span { display: block; color: var(--text-muted); font-size: 0.74rem; margin-bottom: 2px; }
+    .estimate-item strong { color: var(--primary); font-size: 0.96rem; font-variant-numeric: tabular-nums; }
+
+    /* Settings Grid */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 480px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      font-weight: 500;
+    }
+    .field-val {
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+    select, input[type="number"] {
+      width: 100%;
+      padding: 10px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    select:focus, input[type="number"]:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    /* File Upload & Playlist */
+    .file-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .file-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--surface-light);
+      padding: 11px 8px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+    .file-label:hover { background: var(--surface-hover); }
+    input[type="file"] { display: none; }
+
+    .playlist-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .playlist {
+      max-height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .track-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 9px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+      user-select: none;
+    }
+    .track-item:hover { background: rgba(15, 23, 42, 0.78); }
+    .track-item.active {
+      border-color: var(--primary);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .track-item.dragging {
+      opacity: 0.45;
+      border-color: var(--warn);
+    }
+    .track-item.drag-over {
+      border-top: 2px solid var(--accent);
+    }
+
+    .order-controls {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .drag-handle {
+      color: var(--text-muted);
+      cursor: grab;
+      padding: 4px 3px;
+      font-size: 0.95rem;
+      line-height: 1;
+      touch-action: none;
+    }
+    .drag-handle:active { cursor: grabbing; color: var(--primary); }
+
+    .move-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .mini-icon-btn {
+      background: var(--surface-light);
+      color: var(--text);
+      border: none;
+      border-radius: 5px;
+      width: 22px;
+      height: 17px;
+      font-size: 0.65rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .mini-icon-btn:hover { background: var(--surface-hover); }
+    .mini-icon-btn:disabled { opacity: 0.3; cursor: default; }
+
+    .track-info { flex: 1; min-width: 0; padding: 0 2px; }
+    .track-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .track-meta { font-size: 0.73rem; color: var(--text-muted); }
+
+    .track-right-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .track-rep-input {
+      width: 52px !important;
+      padding: 5px 4px !important;
+      font-size: 0.78rem !important;
+      text-align: center;
+    }
+    .del-track-btn {
+      background: rgba(248, 113, 113, 0.14);
+      color: var(--danger);
+      border: 1px solid rgba(248, 113, 113, 0.28);
+      border-radius: 7px;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 700;
+      transition: background 0.15s ease;
+    }
+    .del-track-btn:hover { background: rgba(248, 113, 113, 0.28); }
+
+    .bg-note {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      background: rgba(52, 211, 153, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>보이스루프</h1>
+      <span id="netBadge" class="badge">오프라인 준비됨</span>
+    </div>
+    <button id="installBtn" class="install-btn">📲 홈 화면에 설치</button>
+  </header>
+
+  <!-- Mode Switcher -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="listen" id="tabListen">🎧 듣기 모드</button>
+    <button class="mode-tab" data-mode="shadow" id="tabShadow">🗣️ 따라하기 모드</button>
+  </div>
+
+  <!-- Player Card -->
+  <div class="card">
+    <!-- Single-Row Active Settings Summary -->
+    <div class="active-summary" id="activeSummary">
+      <div class="summary-chip">모드 <strong id="sumMode">듣기</strong></div>
+      <div class="summary-chip">속도 <strong id="sumRate">1.0x</strong></div>
+      <div class="summary-chip">반복 <strong id="sumRepeat">3회</strong></div>
+      <div class="summary-chip">대기 <strong id="sumWait">0.5초</strong></div>
+    </div>
+
+    <div class="status-banner">
+      <div id="phasePill" class="phase-pill">대기 중</div>
+      <div id="trackName" class="track-name">음성 파일을 불러와 주세요</div>
+      <div id="repeatCounter" class="repeat-counter">반복: 0 / 0회</div>
+      <div id="timingReport" class="timing-report" style="display:none;"></div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="time-row">
+        <span id="curTime">00:00.0</span>
+        <span id="durTime">00:00.0</span>
+      </div>
+    </div>
+
+    <!-- Equal 4-Button Grid -->
+    <div class="controls">
+      <button class="btn ctrl-btn" id="prevBtn" title="이전 문장" aria-label="이전">
+        <span class="ctrl-icon">
+          <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </span>
+        <span class="ctrl-label">이전</span>
+      </button>
+
+      <button class="btn ctrl-btn btn-primary" id="playPauseBtn" aria-label="재생">
+        <span class="ctrl-icon" id="playPauseIcon">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </span>
+        <span class="ctrl-label" id="playPauseLabel">재생</span>
+      </button>
+
+      <button class="btn ctrl-btn btn-danger" id="stopBtn" aria-label="정지">
+        <span class="ctrl-icon">
+          <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+        </span>
+        <span class="ctrl-label">정지</span>
+      </button>
+
+      <button class="btn ctrl-btn" id="nextBtn" title="다음 문장" aria-label="다음">
+        <span class="ctrl-icon">
+          <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </span>
+        <span class="ctrl-label">다음</span>
+      </button>
+    </div>
+
+    <div class="estimate-box">
+      <div class="estimate-item">
+        <span>전체 진행 예정 시간</span>
+        <strong id="totalEstTime">00:00</strong>
+      </div>
+      <div class="estimate-item">
+        <span>남은 예상 시간</span>
+        <strong id="remainEstTime">00:00</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Card -->
+  <div class="card">
+    <div class="card-title">
+      <span>반복 및 대기 설정</span>
+      <span style="font-size:0.75rem; color:var(--accent);">선택값 즉시 표시·저장</span>
+    </div>
+    <div class="settings-grid">
+      <div class="field">
+        <label for="defaultRepeat">
+          <span>기본 문장 반복 횟수</span>
+          <span class="field-val" id="lblRepeat">3회</span>
+        </label>
+        <select id="defaultRepeat">
+          <option value="1">1회</option>
+          <option value="2">2회</option>
+          <option value="3">3회</option>
+          <option value="4">4회</option>
+          <option value="5">5회</option>
+          <option value="6">6회</option>
+          <option value="7">7회</option>
+          <option value="8">8회</option>
+          <option value="9">9회</option>
+          <option value="10">10회</option>
+          <option value="11">11회</option>
+          <option value="12">12회</option>
+          <option value="13">13회</option>
+          <option value="14">14회</option>
+          <option value="15">15회</option>
+          <option value="16">16회</option>
+          <option value="17">17회</option>
+          <option value="18">18회</option>
+          <option value="19">19회</option>
+          <option value="20">20회</option>
+          <option value="0">∞ 무한 반복</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="playbackRate">
+          <span>재생 속도 (배속)</span>
+          <span class="field-val" id="lblRate">1.0x</span>
+        </label>
+        <select id="playbackRate">
+          <option value="0.7">0.7x (느리게)</option>
+          <option value="0.8">0.8x</option>
+          <option value="0.9">0.9x</option>
+          <option value="1.0">1.0x (기본)</option>
+          <option value="1.1">1.1x</option>
+          <option value="1.2">1.2x</option>
+          <option value="1.5">1.5x</option>
+        </select>
+      </div>
+
+      <!-- Listen Mode Gap -->
+      <div class="field" id="listenGapField">
+        <label for="listenGap">
+          <span>듣기 모드 반복 간격</span>
+          <span class="field-val" id="lblListenGap">0.5초</span>
+        </label>
+        <select id="listenGap">
+          <option value="0.0">대기 없음 (0초)</option>
+          <option value="0.5">0.5초</option>
+          <option value="1.0">1.0초</option>
+          <option value="1.5">1.5초</option>
+          <option value="2.0">2.0초</option>
+        </select>
+      </div>
+
+      <!-- Shadow Mode Wait Type -->
+      <div class="field" id="shadowTypeField" style="display:none;">
+        <label for="shadowWaitType">
+          <span>따라하기 대기 방식</span>
+          <span class="field-val" id="lblWaitType">파일 길이 비례</span>
+        </label>
+        <select id="shadowWaitType">
+          <option value="ratio">파일 길이 비례 (배율)</option>
+          <option value="fixed">고정 시간 (초)</option>
+          <option value="none">대기 없음</option>
+        </select>
+      </div>
+
+      <div class="field" id="shadowRatioField" style="display:none;">
+        <label for="shadowRatio">
+          <span>파일 길이 비례 배율</span>
+          <span class="field-val" id="lblRatio">×1.0</span>
+        </label>
+        <select id="shadowRatio">
+          <option value="0.5">×0.5</option>
+          <option value="0.6">×0.6</option>
+          <option value="0.7">×0.7</option>
+          <option value="0.8">×0.8</option>
+          <option value="0.9">×0.9</option>
+          <option value="1.0">×1.0 (원본 길이만큼)</option>
+          <option value="1.2">×1.2</option>
+          <option value="1.5">×1.5</option>
+          <option value="2.0">×2.0</option>
+        </select>
+      </div>
+
+      <div class="field" id="shadowFixedField" style="display:none;">
+        <label for="shadowFixedSec">
+          <span>고정 대기 시간 (초)</span>
+          <span class="field-val" id="lblFixed">3.0초</span>
+        </label>
+        <input type="number" id="shadowFixedSec" min="0.5" max="30" step="0.5" value="3.0" />
+      </div>
+
+      <div class="field">
+        <label for="beepToggle">
+          <span>따라하기 알림음</span>
+          <span class="field-val" id="lblBeep">켜짐</span>
+        </label>
+        <select id="beepToggle">
+          <option value="on">켜짐 (실시간 오디오)</option>
+          <option value="off">꺼짐</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="bg-note">
+      🔋 <strong>화면 꺼짐 연속 재생 엔진 (v21):</strong> HTML5 <code>&lt;audio&gt;</code> 네이티브 오디오 스레드로 문장 재생과 대기(무음) 구간까지 모두 처리하여, 화면이 꺼져도 OS 미디어 포커스가 유지되고 다음 반복과 다음 문장이 끊김 없이 재생됩니다.
+    </div>
+  </div>
+
+  <!-- Playlist Card -->
+  <div class="card">
+    <div class="card-title">
+      <span>문장 파일 목록 (<span id="trackCount">0</span>개)</span>
+      <div style="display:flex; gap:6px;">
+        <button class="btn" id="sortNameBtn" style="padding:5px 9px; font-size:0.75rem;" title="파일명 숫자 순으로 다시 정렬">이름순 정렬</button>
+        <button class="btn btn-danger" id="clearListBtn" style="padding:5px 9px; font-size:0.75rem;">전체 비우기</button>
+      </div>
+    </div>
+
+    <div class="file-actions">
+      <label class="file-label" for="fileInput">➕ 파일 추가 / 선택</label>
+      <input type="file" id="fileInput" accept="audio/*" multiple />
+
+      <label class="file-label" for="folderInput">📁 폴더 추가 / 열기</label>
+      <input type="file" id="folderInput" webkitdirectory directory multiple />
+    </div>
+
+    <div id="libNote" style="font-size:0.75rem; color:#94a3b8; margin:6px 2px 0; line-height:1.4;"></div>
+
+    <div class="playlist-hint" id="playlistHint" style="display:none;">
+      <span>☰ 드래그 또는 ▲▼ 버튼으로 순서 변경</span>
+      <span>우측 입력칸: 개별 반복 / ✕: 삭제</span>
+    </div>
+
+    <div id="playlist" class="playlist">
+      <div style="text-align:center; color:var(--text-muted); padding:24px 0; font-size:0.85rem;">
+        기기 내 MP3, M4A, WAV 파일을 선택하면 숫자 순서대로 자동 정렬됩니다.
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="diagCard">
+    <div class="card-title">
+      <span>🩺 진단 로그</span>
+      <span style="font-size:0.75rem; color:var(--accent);">재생이 끊길 때 원인 확인용</span>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button id="diagToggle" style="background:#334155;color:#e2e8f0;border:none;padding:8px 14px;border-radius:8px;font-weight:700;">로그 보기</button>
+      <button id="diagCopy" style="background:#334155;color:#e2e8f0;border:none;padding:8px 14px;border-radius:8px;font-weight:700;">복사</button>
+      <button id="diagClear" style="background:#334155;color:#e2e8f0;border:none;padding:8px 14px;border-radius:8px;font-weight:700;">지우기</button>
+    </div>
+    <textarea id="diagBox" readonly style="display:none;width:100%;height:240px;margin-top:10px;font-size:11px;line-height:1.35;background:#0f172a;color:#cbd5e1;border:1px solid #334155;border-radius:8px;padding:8px;box-sizing:border-box;"></textarea>
+  </div>
+
+  <script>
+    // --- Service Worker Registration ---
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW reg failed:', err));
+      });
+    }
+
+    // --- PWA Install Prompt ---
+    let deferredPrompt;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-block';
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+
+    // --- Diagnostic panel wiring ---
+    (function () {
+      const box = document.getElementById('diagBox');
+      const tgl = document.getElementById('diagToggle');
+      const render = () => { box.value = diagLines.join('\n'); box.scrollTop = box.scrollHeight; };
+      tgl.addEventListener('click', () => {
+        const show = box.style.display === 'none';
+        box.style.display = show ? 'block' : 'none';
+        tgl.textContent = show ? '로그 닫기' : '로그 보기';
+        if (show) render();
+      });
+      document.getElementById('diagCopy').addEventListener('click', async () => {
+        render();
+        try { await navigator.clipboard.writeText(box.value); }
+        catch (e) { box.style.display = 'block'; box.select(); document.execCommand('copy'); }
+        document.getElementById('diagCopy').textContent = '복사됨 ✓';
+        setTimeout(() => { document.getElementById('diagCopy').textContent = '복사'; }, 1500);
+      });
+      document.getElementById('diagClear').addEventListener('click', () => { diagLines = []; try { localStorage.removeItem(DIAG_KEY); } catch (e) {} render(); });
+    })();
+
+    // --- Network Status Indicator ---
+    const netBadge = document.getElementById('netBadge');
+    function updateNetStatus() {
+      if (navigator.onLine) {
+        netBadge.textContent = '오프라인 캐시 완료';
+        netBadge.classList.remove('offline');
+      } else {
+        netBadge.textContent = '오프라인 작동 중';
+        netBadge.classList.add('offline');
+      }
+    }
+    window.addEventListener('online', updateNetStatus);
+    window.addEventListener('offline', updateNetStatus);
+    updateNetStatus();
+
+    // --- Diagnostic log (v21) ---
+    // Ring buffer persisted in localStorage so it survives the page being frozen/killed.
+    const DIAG_KEY = 'vl_diag_v1';
+    const DIAG_MAX = 500;
+    let diagLines = [];
+    try { diagLines = JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch (e) { diagLines = []; }
+    function dlog(type, detail = '') {
+      try {
+        const d = new Date();
+        const pad = (n, w = 2) => String(n).padStart(w, '0');
+        diagLines.push(`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)} ${type} ${String(detail).slice(0, 140)}`);
+        if (diagLines.length > DIAG_MAX) diagLines.splice(0, diagLines.length - DIAG_MAX);
+        localStorage.setItem(DIAG_KEY, JSON.stringify(diagLines));
+      } catch (e) {}
+    }
+    dlog('=== 앱 시작', `v21 vis=${document.visibilityState} standalone=${window.matchMedia('(display-mode: standalone)').matches}`);
+
+    // --- Pure HTML5 <audio> Engine (No Web Audio graph suspension in background) ---
+    // Why v5 had the same freeze as v3:
+    // On Android Chrome, wrapping HTMLAudioElement in MediaElementSource + AudioContext
+    // routes playback through the Web Audio render graph, which Android suspends when
+    // the screen turns off—causing audio to stop until toggled via pause -> play.
+    // Keeping `audio` directly on the native HTML5 media pipeline preserves OS background
+    // audio focus across screen lock, track changes, and repetition loops!
+    const audio = new Audio();
+    audio.preload = 'auto';
+
+    // Real-time timestamp-based wait scheduler (immune to JS timer throttling when screen is off)
+    let waitEndEpochMs = 0;       // nominal end of the wait (= end-beep onset)
+    let waitDeadlineEpochMs = 0;  // fallback deadline (file end + margin); primary trigger is gapAudio 'ended'
+    let waitCheckTimer = null;
+
+    // --- Silent-gap audio engine (v21) ---
+    // Waiting gaps are played as real (near-silent) WAV audio through a native <audio> element,
+    // so the OS keeps media focus and the page alive with the screen off. Completion is driven
+    // by the media 'ended' event (native audio clock), not by JS timers, which get throttled.
+    const gapAudio = new Audio();
+    gapAudio.preload = 'auto';
+    let gapUrl = null;
+
+    // Beep design (baked into the WAV so it works with the screen off):
+    //  - START of shadowing: one long HIGH beep   (삐——, 784Hz)
+    //  - END of shadowing:   one long LOW beep    (뚜——, 523Hz)
+    // Constant amplitude + short fades => same loudness every time. Lead/tail padding keeps
+    // Android from swallowing the beginning/end of the clip.
+    const GAP_SR = 22050;
+    const BEEP_VOL = 0.45;          // 0~1, raise for louder beeps
+    const BEEP_LEAD_SEC = 0.35;     // silence before start beep (audio pipeline warm-up)
+    const BEEP_TAIL_SEC = 0.25;     // silence after end beep (prevents tail cut-off)
+    const START_BEEP = { freq: 784, dur: 0.32, gap: 0, count: 1, vol: 0.6, fade: 0.03 };  // softer: higher pitches sound louder, so lower gain + gentle fades
+    const END_BEEP = { freq: 523.25, dur: 0.32, vol: 1, fade: 0.008 };
+
+    // "Inaudible but not silent" carrier. Chrome treats output below about -72 dBFS as silence
+    // (tab not audible => can be suspended with the screen off). A 40 Hz sine at ~-58 dBFS is
+    // above that threshold yet far below what people (or phone speakers) can hear.
+    const SUB_TONE_HZ = 40;
+    const SUB_TONE_AMP = 40;        // 16-bit peak value (~ -58 dBFS)
+
+    function writeWavHeader(v, n, rate) {
+      const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true);
+      v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    }
+
+    // Fanfare: arpeggio C-E-G then a held C major chord. Returns peak-normalised Float32 samples.
+    const FANFARE_SEC = 0.48 + 1.30 + 0.25;
+    const FANFARE_MIN_ONSET = 0.8;   // fanfare never starts earlier than this into its clip (Bluetooth/route warm-up)
+    function renderFanfareMix(rate) {
+      const notes = [ // [startSec, durSec, [freqs]]
+        [0.00, 0.16, [523.25]],
+        [0.16, 0.16, [659.25]],
+        [0.32, 0.16, [783.99]],
+        [0.48, 1.30, [523.25, 659.25, 783.99, 1046.5]]
+      ];
+      const n = Math.round(FANFARE_SEC * rate);
+      const mix = new Float32Array(n);
+      notes.forEach(([st, dur, freqs]) => {
+        const i0 = Math.round(st * rate);
+        const len = Math.round((dur + 0.25) * rate);
+        const atk = Math.round(0.012 * rate);
+        freqs.forEach(f => {
+          for (let k = 0; k < len && i0 + k < n; k++) {
+            const t = k / rate;
+            const env = (k < atk ? k / atk : 1) * Math.exp(-t * (dur > 1 ? 2.4 : 5));
+            const x = Math.sin(2 * Math.PI * f * t)
+                    + 0.35 * Math.sin(2 * Math.PI * f * 2 * t)
+                    + 0.12 * Math.sin(2 * Math.PI * f * 3 * t);
+            mix[i0 + k] += x * env / freqs.length;
+          }
+        });
+      });
+      let peak = 0;
+      for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(mix[i]));
+      const gain = peak > 0 ? (0.55 / peak) : 1;
+      for (let i = 0; i < n; i++) mix[i] *= gain;
+      return mix;
+    }
+
+    function makeGapWav(waitSec, beepOn, withStartBeep, finalFanfare) {
+      const rate = GAP_SR;
+      const lead = (beepOn && withStartBeep) ? BEEP_LEAD_SEC : 0;
+      const endBeepOn = beepOn && !finalFanfare;   // last wait: fanfare replaces the end beep
+      const nominalEnd = lead + waitSec;
+      const onset = finalFanfare ? Math.max(nominalEnd, FANFARE_MIN_ONSET) : nominalEnd;
+      const total = finalFanfare ? (onset + FANFARE_SEC + 0.3) : (nominalEnd + (endBeepOn ? END_BEEP.dur + BEEP_TAIL_SEC : 0));
+      const n = Math.max(1, Math.round(total * rate));
+      const data = new Int16Array(n);
+      const edge = Math.round(0.05 * rate);
+      for (let i = 0; i < n; i++) {
+        const env = Math.min(1, i / edge, (n - 1 - i) / edge);
+        data[i] = Math.round(Math.sin(2 * Math.PI * SUB_TONE_HZ * i / rate) * SUB_TONE_AMP * Math.max(0, env));
+      }
+      const addTone = (startSec, durSec, freq, vol = 1, fadeSec = 0.008) => {
+        const i0 = Math.round(startSec * rate);
+        const len = Math.round(durSec * rate);
+        const fade = Math.round(fadeSec * rate);
+        for (let k = 0; k < len && i0 + k < n; k++) {
+          let env = 1;
+          if (k < fade) env = k / fade;
+          else if (k > len - fade) env = (len - k) / fade;
+          data[i0 + k] = Math.round(Math.sin(2 * Math.PI * freq * k / rate) * 32767 * BEEP_VOL * vol * env);
+        }
+      };
+      if (beepOn && withStartBeep && waitSec >= 0.8) {
+        for (let c = 0; c < START_BEEP.count; c++) {
+          addTone(lead + c * (START_BEEP.dur + START_BEEP.gap), START_BEEP.dur, START_BEEP.freq, START_BEEP.vol, START_BEEP.fade);
+        }
+      }
+      if (endBeepOn) addTone(lead + waitSec, END_BEEP.dur, END_BEEP.freq, END_BEEP.vol, END_BEEP.fade);
+      if (finalFanfare) {
+        const fm = renderFanfareMix(rate);
+        const i0 = Math.round(onset * rate);
+        for (let k = 0; k < fm.length && i0 + k < n; k++) {
+          data[i0 + k] = Math.max(-32768, Math.min(32767, data[i0 + k] + Math.round(fm[k] * 32767)));
+        }
+      }
+
+      const buf = new ArrayBuffer(44 + n * 2);
+      const v = new DataView(buf);
+      writeWavHeader(v, n, rate);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, data[i], true);
+      return { blob: new Blob([buf], { type: 'audio/wav' }), leadMs: lead * 1000, onsetMs: onset * 1000, fileMs: total * 1000 };
+    }
+
+    // Standalone fanfare (used when the last wait was 0 s, so nothing could carry it)
+    function makeFanfareWav() {
+      const rate = GAP_SR;
+      const lead = 0.5, tail = 0.35;
+      const fm = renderFanfareMix(rate);
+      const n = Math.round((lead + FANFARE_SEC + tail) * rate);
+      const data = new Int16Array(n);
+      const edge = Math.round(0.05 * rate);
+      for (let i = 0; i < n; i++) {
+        const env = Math.min(1, i / edge, (n - 1 - i) / edge);
+        data[i] = Math.round(Math.sin(2 * Math.PI * SUB_TONE_HZ * i / rate) * SUB_TONE_AMP * Math.max(0, env));
+      }
+      const i0 = Math.round(lead * rate);
+      for (let k = 0; k < fm.length && i0 + k < n; k++) {
+        data[i0 + k] = Math.max(-32768, Math.min(32767, data[i0 + k] + Math.round(fm[k] * 32767)));
+      }
+      const buf = new ArrayBuffer(44 + n * 2);
+      const v = new DataView(buf);
+      writeWavHeader(v, n, rate);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, data[i], true);
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    function playFanfare() {
+      try {
+        if (gapUrl) URL.revokeObjectURL(gapUrl);
+        gapUrl = URL.createObjectURL(makeFanfareWav());
+        gapAudio.src = gapUrl;
+        gapAudio.playbackRate = 1;
+        gapAudio.currentTime = 0;
+        const p = gapAudio.play();
+        if (p !== undefined) p.catch(err => console.warn('Fanfare blocked:', err));
+      } catch (e) { console.warn('Fanfare error:', e); }
+    }
+
+    // --- Keep-alive carrier (v21) ---
+    // A looping, inaudible-but-not-silent track that plays for the whole session so the browser
+    // always sees an audible media element, even in the instants between clips (Chrome with the
+    // screen off). Its 'timeupdate' events (media clock, not JS timers) also act as a watchdog.
+    const keepAlive = new Audio();
+    keepAlive.loop = true;
+    keepAlive.preload = 'auto';
+    let keepAliveReady = false;
+    let fanfareActive = false;      // keep the carrier running while the fanfare plays (route stays awake)
+    let fanfareFailsafe = null;
+
+    function ensureKeepAliveSrc() {
+      if (keepAliveReady) return;
+      const rate = 8000, sec = 2, n = rate * sec; // 40 Hz x 2 s = whole cycles => seamless loop
+      const buf = new ArrayBuffer(44 + n * 2);
+      const v = new DataView(buf);
+      writeWavHeader(v, n, rate);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * SUB_TONE_HZ * i / rate) * SUB_TONE_AMP), true);
+      keepAlive.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      keepAliveReady = true;
+    }
+
+    function syncKeepAlive() {
+      const want = state.phase === 'playing' || state.phase === 'waiting' || fanfareActive;
+      if (want) {
+        ensureKeepAliveSrc();
+        if (keepAlive.paused) {
+          const p = keepAlive.play();
+          if (p !== undefined) p.catch(() => {});
+        }
+      } else if (!keepAlive.paused) {
+        keepAlive.pause();
+      }
+    }
+
+    // --- Self-healing (v21) ---
+    // If the OS/browser pauses or stalls playback behind our back (screen off, audio-focus loss,
+    // battery policies), try to resume a few times; if that keeps failing, show an honest
+    // "paused" state so one tap on ▶ continues exactly where it stopped.
+    const recoverTimes = [];
+    function canRecover() {
+      const now = Date.now();
+      while (recoverTimes.length && now - recoverTimes[0] > 20000) recoverTimes.shift();
+      return recoverTimes.length < 3;
+    }
+    function giveUpRecovery(why) {
+      dlog('giveup', why);
+      if (state.phase === 'playing') {
+        state.pausedFromPhase = 'playing';
+      } else if (state.phase === 'waiting') {
+        state.waitRemainingMs = Math.min(state.waitTotalMs || 500, Math.max(50, waitEndEpochMs - Date.now()));
+        clearWaitTimer();
+        state.pausedFromPhase = 'waiting';
+      } else {
+        return;
+      }
+      pauseStartMs = performance.now();
+      stopUiLoop();
+      state.phase = 'paused';
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      updateStatusUI();
+    }
+    function tryPlay(el, label) {
+      const p = el.play();
+      if (p !== undefined) {
+        p.then(() => dlog('recover-ok', label)).catch(err => dlog('recover-fail', `${label}: ${err && err.name} ${err && err.message}`));
+      }
+    }
+    function kick(reason) {
+      const now = Date.now();
+      if (state.phase === 'playing') {
+        if (audio.ended) { dlog('kick', `${reason}: ended was missed`); audio.dispatchEvent(new Event('ended')); return; }
+        if (audio.paused) {
+          if (!canRecover()) { giveUpRecovery(`${reason}: audio paused repeatedly`); return; }
+          recoverTimes.push(now); cycleClean = false;
+          dlog('kick', `${reason}: audio paused -> play()`);
+          tryPlay(audio, 'audio');
+        }
+      } else if (state.phase === 'waiting') {
+        if (state.fanfareBaked && now >= waitEndEpochMs) { finishAllTracks(); return; }
+        if (now >= waitDeadlineEpochMs) { dlog('kick', `${reason}: wait deadline passed`); finishWaitingAndAdvance(); return; }
+        if (!state.clockWait && gapAudio.ended) { finishWaitingAndAdvance(); return; }
+        if (!state.clockWait && gapAudio.paused) {
+          if (!canRecover()) { giveUpRecovery(`${reason}: gap paused repeatedly`); return; }
+          recoverTimes.push(now); cycleClean = false;
+          dlog('kick', `${reason}: gap paused -> play()`);
+          tryPlay(gapAudio, 'gap');
+        }
+      }
+      if ((state.phase === 'playing' || state.phase === 'waiting') && keepAlive.paused) syncKeepAlive();
+    }
+
+    keepAlive.addEventListener('timeupdate', () => kick('keepalive'));
+    setInterval(() => kick('interval'), 1000);
+
+    // log + debounce-check unexpected element events
+    [['audio', audio], ['gap', gapAudio], ['keep', keepAlive]].forEach(([nm, el]) => {
+      ['play', 'pause', 'ended', 'error', 'stalled', 'suspend', 'waiting', 'emptied', 'abort'].forEach(ev => {
+        el.addEventListener(ev, () => {
+          if (ev === 'suspend' || ev === 'emptied' || ev === 'abort') { if (nm === 'keep') return; }
+          dlog(`${nm}.${ev}`, ev === 'error' && el.error ? `code=${el.error.code} ${el.error.message || ''}` : `phase=${state.phase} idx=${state.currentIndex + 1} rep=${state.currentRep}`);
+          if (ev === 'pause' || ev === 'error' || ev === 'stalled') setTimeout(() => kick(`${nm}.${ev}`), 400);
+        });
+      });
+    });
+    document.addEventListener('visibilitychange', () => { dlog('visibility', document.visibilityState); kick('visibility'); });
+    document.addEventListener('freeze', () => dlog('PAGE-FREEZE', 'browser froze the page'));
+    document.addEventListener('resume', () => { dlog('PAGE-RESUME', 'page resumed'); kick('resume'); });
+    window.addEventListener('pagehide', () => dlog('pagehide', ''));
+    window.addEventListener('pageshow', () => { dlog('pageshow', ''); kick('pageshow'); });
+    setInterval(() => {
+      const heap = (performance.memory && performance.memory.usedJSHeapSize) ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '-';
+      dlog('hb', `phase=${state.phase} idx=${state.currentIndex + 1}/${state.tracks.length} rep=${state.currentRep} t=${(audio.currentTime || 0).toFixed(1)} vis=${document.visibilityState} heap=${heap} keep=${keepAlive.paused ? 'paused' : 'on'}`);
+    }, 20000);
+
+    // a file that cannot be decoded must not freeze the whole run
+    audio.addEventListener('error', () => {
+      if (state.phase !== 'playing') return;
+      dlog('SKIP-BROKEN-FILE', `idx=${state.currentIndex + 1}`);
+      if (state.currentIndex + 1 < state.tracks.length) {
+        autoAdvancing = true;
+        try { loadTrack(state.currentIndex + 1, true); } finally { autoAdvancing = false; }
+      } else {
+        finishAllTracks();
+      }
+    });
+
+    function stopGapAudio() {
+      try { gapAudio.pause(); } catch (e) {}
+    }
+
+    function startGapAudio(totalMs, resume, finalFanfare) {
+      const beepOn = state.mode === 'shadow' && state.beep === 'on';
+      const wav = makeGapWav(totalMs / 1000, beepOn, !resume, finalFanfare);
+      if (gapUrl) URL.revokeObjectURL(gapUrl);
+      gapUrl = URL.createObjectURL(wav.blob);
+      gapAudio.src = gapUrl;
+      gapAudio.playbackRate = 1;
+      gapAudio.currentTime = 0;
+      const p = gapAudio.play();
+      if (p !== undefined) p.catch(err => { console.warn('Gap playback blocked:', err); dlog('play-rejected', `gap: ${err && err.name} ${err && err.message}`); });
+      return wav;
+    }
+
+    gapAudio.addEventListener('ended', () => {
+      if (state.phase === 'waiting' && !state.clockWait) finishWaitingAndAdvance();
+      else if (state.phase === 'finished') {
+        fanfareActive = false;
+        syncKeepAlive();
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      }
+    });
+
+    function clearWaitTimer() {
+      if (waitCheckTimer) {
+        clearTimeout(waitCheckTimer);
+        waitCheckTimer = null;
+      }
+      stopGapAudio();
+    }
+
+    function playBeep(freq = 660, durationMs = 85) {
+      if (state.beep !== 'on') return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const tempCtx = new Ctx();
+        const osc = tempCtx.createOscillator();
+        const gain = tempCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, tempCtx.currentTime);
+        gain.gain.setValueAtTime(0.07, tempCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, tempCtx.currentTime + durationMs / 1000);
+        osc.connect(gain);
+        gain.connect(tempCtx.destination);
+        osc.start();
+        osc.stop(tempCtx.currentTime + durationMs / 1000 + 0.02);
+        setTimeout(() => tempCtx.close().catch(() => {}), durationMs + 80);
+      } catch (e) {}
+    }
+
+    // --- App State ---
+    const state = {
+      mode: 'listen',
+      defaultRepeat: 3,
+      playbackRate: 1.0,
+      listenGap: 0.5,
+      shadowWaitType: 'ratio',
+      shadowRatio: 1.0,
+      shadowFixedSec: 3.0,
+      beep: 'on',
+      tracks: [],
+      currentIndex: 0,
+      currentRep: 1,
+      phase: 'idle', // 'idle' | 'playing' | 'waiting' | 'paused' | 'finished'
+      fanfareBaked: false,
+      pausedFromPhase: 'playing',
+      waitTotalMs: 0,
+      waitRemainingMs: 0,
+      uiTimerId: null
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('voiceloop_prefs') || '{}');
+      Object.assign(state, {
+        mode: saved.mode || 'listen',
+        defaultRepeat: saved.defaultRepeat ?? 3,
+        playbackRate: saved.playbackRate ?? 1.0,
+        listenGap: saved.listenGap ?? 0.5,
+        shadowWaitType: saved.shadowWaitType || 'ratio',
+        shadowRatio: saved.shadowRatio ?? 1.0,
+        shadowFixedSec: saved.shadowFixedSec ?? 3.0,
+        beep: saved.beep || 'on'
+      });
+    } catch (e) {}
+
+    function savePrefs() {
+      localStorage.setItem('voiceloop_prefs', JSON.stringify({
+        mode: state.mode,
+        defaultRepeat: state.defaultRepeat,
+        playbackRate: state.playbackRate,
+        listenGap: state.listenGap,
+        shadowWaitType: state.shadowWaitType,
+        shadowRatio: state.shadowRatio,
+        shadowFixedSec: state.shadowFixedSec,
+        beep: state.beep
+      }));
+    }
+
+    // --- DOM Elements ---
+    const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+
+    const tabListen = document.getElementById('tabListen');
+    const tabShadow = document.getElementById('tabShadow');
+    const sumMode = document.getElementById('sumMode');
+    const sumRate = document.getElementById('sumRate');
+    const sumRepeat = document.getElementById('sumRepeat');
+    const sumWait = document.getElementById('sumWait');
+
+    const phasePill = document.getElementById('phasePill');
+    const trackNameEl = document.getElementById('trackName');
+    const repeatCounterEl = document.getElementById('repeatCounter');
+    const progressBar = document.getElementById('progressBar');
+    const progressFill = document.getElementById('progressFill');
+    const curTimeEl = document.getElementById('curTime');
+    const durTimeEl = document.getElementById('durTime');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playPauseIcon = document.getElementById('playPauseIcon');
+    const playPauseLabel = document.getElementById('playPauseLabel');
+    const stopBtn = document.getElementById('stopBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const totalEstTimeEl = document.getElementById('totalEstTime');
+    const remainEstTimeEl = document.getElementById('remainEstTime');
+
+    const defaultRepeatSel = document.getElementById('defaultRepeat');
+    const playbackRateSel = document.getElementById('playbackRate');
+    const listenGapField = document.getElementById('listenGapField');
+    const listenGapSel = document.getElementById('listenGap');
+    const shadowTypeField = document.getElementById('shadowTypeField');
+    const shadowWaitTypeSel = document.getElementById('shadowWaitType');
+    const shadowRatioField = document.getElementById('shadowRatioField');
+    const shadowRatioSel = document.getElementById('shadowRatio');
+    const shadowFixedField = document.getElementById('shadowFixedField');
+    const shadowFixedInput = document.getElementById('shadowFixedSec');
+    const beepToggleSel = document.getElementById('beepToggle');
+
+    const lblRepeat = document.getElementById('lblRepeat');
+    const lblRate = document.getElementById('lblRate');
+    const lblListenGap = document.getElementById('lblListenGap');
+    const lblWaitType = document.getElementById('lblWaitType');
+    const lblRatio = document.getElementById('lblRatio');
+    const lblFixed = document.getElementById('lblFixed');
+    const lblBeep = document.getElementById('lblBeep');
+
+    const fileInput = document.getElementById('fileInput');
+    const folderInput = document.getElementById('folderInput');
+    const playlistEl = document.getElementById('playlist');
+    const playlistHint = document.getElementById('playlistHint');
+    const trackCountEl = document.getElementById('trackCount');
+    const sortNameBtn = document.getElementById('sortNameBtn');
+    const clearListBtn = document.getElementById('clearListBtn');
+
+    function updateSelectedLabels() {
+      const rateNum = Number(state.playbackRate);
+      const rateStr = `${rateNum.toFixed(1)}x`;
+      const repStr = state.defaultRepeat === 0 ? '∞ 무한' : `${state.defaultRepeat}회`;
+      const gapStr = Number(state.listenGap) === 0 ? '대기 없음' : `${Number(state.listenGap).toFixed(1)}초`;
+      const ratioStr = `×${Number(state.shadowRatio).toFixed(1)}`;
+      const fixedStr = Number(state.shadowFixedSec) === 0 ? '대기 없음' : `${Number(state.shadowFixedSec).toFixed(1)}초`;
+      const waitTypeLabel = state.shadowWaitType === 'ratio' ? '비례 배율' : (state.shadowWaitType === 'fixed' ? '고정 시간' : '대기 없음');
+      const beepStr = state.beep === 'on' ? '켜짐' : '꺼짐';
+
+      lblRepeat.textContent = repStr;
+      lblRate.textContent = rateStr;
+      lblListenGap.textContent = gapStr;
+      lblWaitType.textContent = waitTypeLabel;
+      lblRatio.textContent = ratioStr;
+      lblFixed.textContent = fixedStr;
+      lblBeep.textContent = beepStr;
+
+      sumMode.textContent = state.mode === 'listen' ? '듣기' : '따라하기';
+      sumRate.textContent = rateStr;
+      sumRepeat.textContent = repStr;
+      if (state.mode === 'listen') {
+        sumWait.textContent = Number(state.listenGap) === 0 ? '없음' : gapStr;
+      } else if (state.shadowWaitType === 'ratio') {
+        sumWait.textContent = ratioStr;
+      } else if (state.shadowWaitType === 'fixed') {
+        sumWait.textContent = Number(state.shadowFixedSec) === 0 ? '없음' : fixedStr;
+      } else {
+        sumWait.textContent = '없음';
+      }
+    }
+
+    function syncSettingsUI() {
+      tabListen.classList.toggle('active', state.mode === 'listen');
+      tabShadow.classList.toggle('active', state.mode === 'shadow');
+      listenGapField.style.display = state.mode === 'listen' ? 'block' : 'none';
+      shadowTypeField.style.display = state.mode === 'shadow' ? 'block' : 'none';
+      shadowRatioField.style.display = (state.mode === 'shadow' && state.shadowWaitType === 'ratio') ? 'block' : 'none';
+      shadowFixedField.style.display = (state.mode === 'shadow' && state.shadowWaitType === 'fixed') ? 'block' : 'none';
+      beepToggleSel.closest('.field').style.display = state.mode === 'shadow' ? 'block' : 'none';  // beep only exists in shadowing mode
+
+      defaultRepeatSel.value = String(state.defaultRepeat);
+      playbackRateSel.value = String(Number(state.playbackRate).toFixed(1));
+      listenGapSel.value = String(Number(state.listenGap).toFixed(1));
+      shadowWaitTypeSel.value = state.shadowWaitType;
+      shadowRatioSel.value = String(Number(state.shadowRatio).toFixed(1));
+      shadowFixedInput.value = state.shadowFixedSec;
+      beepToggleSel.value = state.beep;
+
+      audio.playbackRate = state.playbackRate;
+      updateSelectedLabels();
+      updateEstimates();
+    }
+
+    tabListen.addEventListener('click', () => { state.mode = 'listen'; savePrefs(); syncSettingsUI(); });
+    tabShadow.addEventListener('click', () => { state.mode = 'shadow'; savePrefs(); syncSettingsUI(); });
+    defaultRepeatSel.addEventListener('change', (e) => { state.defaultRepeat = Number(e.target.value); savePrefs(); updateSelectedLabels(); renderPlaylist(); updateStatusUI(); updateEstimates(); });
+    playbackRateSel.addEventListener('change', (e) => { cycleClean = false; state.playbackRate = Number(e.target.value); audio.playbackRate = state.playbackRate; savePrefs(); updateSelectedLabels(); updateEstimates(); });
+    listenGapSel.addEventListener('change', (e) => { state.listenGap = Number(e.target.value); savePrefs(); updateSelectedLabels(); updateEstimates(); });
+    shadowWaitTypeSel.addEventListener('change', (e) => { state.shadowWaitType = e.target.value; savePrefs(); syncSettingsUI(); });
+    shadowRatioSel.addEventListener('change', (e) => { state.shadowRatio = Number(e.target.value); savePrefs(); updateSelectedLabels(); updateEstimates(); });
+    shadowFixedInput.addEventListener('change', (e) => { state.shadowFixedSec = Math.max(0.5, Number(e.target.value) || 1); savePrefs(); updateSelectedLabels(); updateEstimates(); });
+    beepToggleSel.addEventListener('change', (e) => { state.beep = e.target.value; savePrefs(); updateSelectedLabels(); updateEstimates(); });
+
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+    // --- Saved library (v21) ---
+    // Audio files are copied into the browser's IndexedDB so the list, order, per-file repeat
+    // counts and the last position survive closing / killing the app.
+    const LIB_DB = 'voiceloop-lib';
+    let libDbP = null;
+    function libDb() {
+      if (libDbP) return libDbP;
+      libDbP = new Promise((resolve, reject) => {
+        const r = indexedDB.open(LIB_DB, 1);
+        r.onupgradeneeded = () => {
+          const db = r.result;
+          db.createObjectStore('tracks', { keyPath: 'id' });
+          db.createObjectStore('meta');
+        };
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.onblocked = () => reject(new Error('IndexedDB blocked'));
+      });
+      return libDbP;
+    }
+    function libTx(storeNames, mode, fn) {
+      return libDb().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction(storeNames, mode);
+        const req = fn(tx);
+        tx.oncomplete = () => resolve(req && 'result' in req ? req.result : undefined);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
+      }));
+    }
+    function newTrackId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+    const libNoteEl = document.getElementById('libNote');
+    let libFailed = false;
+    async function updateLibNote() {
+      if (!libNoteEl) return;
+      if (libFailed) { libNoteEl.textContent = '⚠ 저장 공간 문제로 이 목록은 앱을 닫으면 사라질 수 있어요'; return; }
+      if (!state.tracks.length) { libNoteEl.textContent = ''; return; }
+      let usage = '';
+      try {
+        if (navigator.storage && navigator.storage.estimate) {
+          const e = await navigator.storage.estimate();
+          if (e.usage) usage = ` · 사용 ${Math.round(e.usage / 1048576)}MB`;
+        }
+      } catch (e) {}
+      libNoteEl.textContent = `💾 목록 저장됨 (${state.tracks.length}개${usage}) — 앱을 닫아도 유지돼요`;
+    }
+
+    async function persistNewTracks(tracks) {
+      try {
+        for (const t of tracks) {
+          await libTx('tracks', 'readwrite', tx => tx.objectStore('tracks').put({ id: t.id, name: t.name, type: t.blob.type || '', blob: t.blob }));
+        }
+        libFailed = false;
+        try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+        saveLibraryMeta();
+        dlog('lib-saved', `${tracks.length} files`);
+      } catch (err) {
+        libFailed = true;
+        dlog('lib-save-fail', `${err && err.name} ${err && err.message}`);
+      }
+      updateLibNote();
+    }
+
+    let libMetaTimer = null;
+    function saveLibraryMeta() {
+      clearTimeout(libMetaTimer);
+      libMetaTimer = setTimeout(() => {
+        const meta = { order: state.tracks.map(t => t.id), rep: {}, dur: {}, currentIndex: state.currentIndex };
+        state.tracks.forEach(t => {
+          if (t.customRepeat !== null) meta.rep[t.id] = t.customRepeat;
+          if (t.duration > 0) meta.dur[t.id] = t.duration;
+        });
+        libTx('meta', 'readwrite', tx => tx.objectStore('meta').put(meta, 'main'))
+          .catch(e => dlog('lib-meta-fail', e && e.name));
+      }, 400);
+    }
+    function libDeleteTrack(id) {
+      libTx('tracks', 'readwrite', tx => tx.objectStore('tracks').delete(id)).catch(e => dlog('lib-del-fail', e && e.name));
+    }
+    function libClearAll() {
+      clearTimeout(libMetaTimer);
+      libTx(['tracks', 'meta'], 'readwrite', tx => { tx.objectStore('tracks').clear(); return tx.objectStore('meta').clear(); })
+        .catch(e => dlog('lib-clear-fail', e && e.name));
+    }
+
+    async function restoreLibrary() {
+      if (!('indexedDB' in window)) return;
+      try {
+        const [rows, meta] = await Promise.all([
+          libTx('tracks', 'readonly', tx => tx.objectStore('tracks').getAll()),
+          libTx('meta', 'readonly', tx => tx.objectStore('meta').get('main'))
+        ]);
+        if (!rows || !rows.length || state.tracks.length) return;   // nothing saved, or user already added files
+        const byId = new Map(rows.map(r => [r.id, r]));
+        const order = ((meta && meta.order) || []).filter(id => byId.has(id));
+        rows.forEach(r => { if (!order.includes(r.id)) order.push(r.id); });
+        state.tracks = order.map(id => {
+          const r = byId.get(id);
+          const blob = (r.blob && !r.blob.type && r.type) ? new Blob([r.blob], { type: r.type }) : r.blob;
+          return {
+            id, name: r.name, blob, url: URL.createObjectURL(blob),
+            duration: (meta && meta.dur && meta.dur[id]) || 0,
+            customRepeat: (meta && meta.rep && meta.rep[id] !== undefined) ? meta.rep[id] : null
+          };
+        });
+        const idx = Math.min(Math.max(0, (meta && meta.currentIndex) || 0), state.tracks.length - 1);
+        state.currentIndex = idx;
+        state.currentRep = 1;
+        renderPlaylist();
+        loadTrack(idx, false);
+        dlog('restored', `${state.tracks.length} files, resume at #${idx + 1}`);
+        updateLibNote();
+        for (const t of state.tracks) {
+          if (!(t.duration > 0)) {
+            t.duration = await probeDuration(t.url);
+            renderPlaylist();
+            updateEstimates();
+          }
+        }
+        saveLibraryMeta();
+      } catch (err) {
+        dlog('restore-fail', `${err && err.name} ${err && err.message}`);
+      }
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList).filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(f.name));
+      if (!files.length) return;
+      files.sort((a, b) => collator.compare(a.name, b.name));
+
+      const wasEmpty = state.tracks.length === 0;
+      const startIndex = state.tracks.length;
+
+      const newTracks = files.map(file => ({
+        name: file.name.replace(/\.[^/.]+$/, ''),
+        id: newTrackId(),
+        blob: file,
+        url: URL.createObjectURL(file),
+        duration: 0,
+        customRepeat: null
+      }));
+
+      state.tracks.push(...newTracks);
+      persistNewTracks(newTracks);
+      renderPlaylist();
+
+      if (wasEmpty) {
+        state.currentIndex = 0;
+        state.currentRep = 1;
+        loadTrack(0, false);
+      } else {
+        updateEstimates();
+      }
+
+      for (let i = startIndex; i < state.tracks.length; i++) {
+        state.tracks[i].duration = await probeDuration(state.tracks[i].url);
+        if ((i - startIndex) % 5 === 0 || i === state.tracks.length - 1) {
+          renderPlaylist();
+          updateEstimates();
+        }
+      }
+      saveLibraryMeta();
+    }
+
+    function probeDuration(url) {
+      return new Promise(resolve => {
+        const temp = new Audio();
+        temp.preload = 'metadata';
+        temp.src = url;
+        const done = (v) => {
+          temp.onloadedmetadata = null; temp.onerror = null;
+          temp.removeAttribute('src');
+          try { temp.load(); } catch (e) {}   // release the decoder/player slot
+          resolve(v);
+        };
+        temp.onloadedmetadata = () => done(isFinite(temp.duration) ? temp.duration : 0);
+        temp.onerror = () => done(0);
+      });
+    }
+
+    fileInput.addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
+    folderInput.addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
+
+    sortNameBtn.addEventListener('click', () => {
+      if (state.tracks.length < 2) return;
+      const currentTrack = state.tracks[state.currentIndex];
+      state.tracks.sort((a, b) => collator.compare(a.name, b.name));
+      state.currentIndex = Math.max(0, state.tracks.indexOf(currentTrack));
+      saveLibraryMeta();
+      renderPlaylist();
+      updateStatusUI();
+      updateEstimates();
+    });
+
+    clearListBtn.addEventListener('click', () => {
+      stopPlayback();
+      state.tracks.forEach(t => URL.revokeObjectURL(t.url));
+      state.tracks = [];
+      libClearAll();
+      if (libNoteEl) libNoteEl.textContent = '';
+      state.currentIndex = 0;
+      audio.removeAttribute('src');
+      durTimeEl.textContent = '00:00.0';
+      renderPlaylist();
+      updateStatusUI();
+      updateEstimates();
+    });
+
+    function deleteTrack(index) {
+      if (index < 0 || index >= state.tracks.length) return;
+      const target = state.tracks[index];
+      const wasActiveTrack = (index === state.currentIndex);
+      const wasRunning = (state.phase === 'playing' || state.phase === 'waiting');
+
+      URL.revokeObjectURL(target.url);
+      state.tracks.splice(index, 1);
+      libDeleteTrack(target.id);
+      saveLibraryMeta();
+      updateLibNote();
+
+      if (state.tracks.length === 0) {
+        stopPlayback();
+        state.currentIndex = 0;
+        audio.removeAttribute('src');
+        durTimeEl.textContent = '00:00.0';
+        renderPlaylist();
+        updateStatusUI();
+        updateEstimates();
+        return;
+      }
+
+      if (index < state.currentIndex) {
+        state.currentIndex -= 1;
+        renderPlaylist();
+        updateStatusUI();
+        updateEstimates();
+      } else if (wasActiveTrack) {
+        const nextIdx = Math.min(index, state.tracks.length - 1);
+        loadTrack(nextIdx, wasRunning);
+      } else {
+        renderPlaylist();
+        updateStatusUI();
+        updateEstimates();
+      }
+    }
+
+    function moveTrack(fromIdx, toIdx) {
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= state.tracks.length || toIdx >= state.tracks.length) return;
+      const currentTrack = state.tracks[state.currentIndex];
+      const [moved] = state.tracks.splice(fromIdx, 1);
+      state.tracks.splice(toIdx, 0, moved);
+      state.currentIndex = state.tracks.indexOf(currentTrack);
+      saveLibraryMeta();
+      renderPlaylist();
+      updateStatusUI();
+      updateEstimates();
+    }
+
+    function getTrackRepeat(track) {
+      return track.customRepeat !== null ? track.customRepeat : state.defaultRepeat;
+    }
+
+    function getWaitSeconds(effectiveDuration) {
+      if (state.mode === 'listen') {
+        return state.listenGap;
+      } else {
+        if (state.shadowWaitType === 'none') return 0;
+        if (state.shadowWaitType === 'fixed') return state.shadowFixedSec;
+        return effectiveDuration * state.shadowRatio;
+      }
+    }
+
+    function formatSec(sec, showTenths = false) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      if (showTenths) {
+        return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
+      }
+      const h = Math.floor(m / 60);
+      const rm = m % 60;
+      const rs = Math.round(s);
+      if (h > 0) return `${h}시간 ${String(rm).padStart(2, '0')}분 ${String(rs).padStart(2, '0')}초`;
+      return `${String(rm).padStart(2, '0')}:${String(rs).padStart(2, '0')}`;
+    }
+
+    function getCurrentWaitElapsedMs() {
+      if (state.phase === 'waiting') {
+        const rem = Math.max(0, waitEndEpochMs - Date.now());
+        return Math.min(state.waitTotalMs, Math.max(0, state.waitTotalMs - rem));
+      }
+      if (state.phase === 'paused' && state.pausedFromPhase === 'waiting') {
+        return Math.min(state.waitTotalMs, Math.max(0, state.waitTotalMs - state.waitRemainingMs));
+      }
+      return 0;
+    }
+
+    // Extra real time that the beeps add to each shadowing wait (not part of the nominal wait):
+    // start lead-in padding, plus (except on the very last wait, where the fanfare replaces it)
+    // the end beep and its tail padding.
+    // --- Self-calibration of per-cycle transition overhead (v21) ---
+    // Every cycle (play -> [wait] -> next play) really takes a little longer than
+    // "file length + wait": element start-up, 'ended' handling, clip swaps, Bluetooth, etc.
+    // The app measures that extra time on uninterrupted cycles and adds it to all estimates.
+    const CALIB_KEY = 'vl_calib_v1';
+    let calib = { listen: { med: 0, n: 0 }, shadow: { med: 0, n: 0 } };
+    try { const c = JSON.parse(localStorage.getItem(CALIB_KEY) || 'null'); if (c && c.listen && c.shadow) calib = c; } catch (e) {}
+    const calibSamples = { listen: [], shadow: [] };
+    let cycleStartPerf = null;     // performance.now() when this cycle's play() was issued
+    let cycleNominalSec = 0;       // modelled length of this cycle (set when the sentence ends)
+    let cycleClean = false;        // false after pause / seek / rate change / recovery
+    let engineStart = false;       // true when the engine (not the user) starts the next cycle
+    function median(a) { const b = a.slice().sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+    function getCycleExtra() {
+      const arr = calibSamples[state.mode];
+      if (arr.length >= 3) return median(arr);
+      return (calib[state.mode] && calib[state.mode].med) || 0;
+    }
+    function recordCycleSample(extraSec) {
+      const mode = state.mode;
+      if (!(extraSec > -3 && extraSec < 3)) return;           // ignore outliers
+      const arr = calibSamples[mode];
+      arr.push(extraSec);
+      if (arr.length > 40) arr.shift();
+      if (arr.length >= 3) {
+        calib[mode] = { med: median(arr), n: arr.length };
+        try { localStorage.setItem(CALIB_KEY, JSON.stringify(calib)); } catch (e) {}
+      }
+      if (arr.length <= 3 || arr.length % 10 === 0) dlog('cycle-extra', `${extraSec.toFixed(3)}s median=${getCycleExtra().toFixed(3)}s n=${arr.length}`);
+      updateEstimates();
+    }
+
+    // Session timing report (predicted vs actual), shown on the completion screen
+    let lastTotalSec = 0;          // latest predicted total (seconds); 0 when infinite/unknown
+    let sessionStartMs = null;     // performance.now() when a full run from the beginning started
+    let sessionPredSec = 0;
+    let sessionReport = '';
+    let autoAdvancing = false;     // true while the engine itself moves to the next file
+    let finishingNow = false;
+    let pauseStartMs = null;       // when the current pause began
+    let sessionPausedMs = 0;       // total paused time inside this session
+    let sessionInvalidWhy = '';
+    function invalidateSession(why) { sessionStartMs = null; if (why) sessionInvalidWhy = why; }
+    function resumeAccounting() { if (pauseStartMs !== null) { sessionPausedMs += performance.now() - pauseStartMs; pauseStartMs = null; } }
+
+    function waitOverheadSec(waitSec, isFinalWait) {
+      if (waitSec <= 0 || state.mode !== 'shadow') return 0;   // listen mode waits are plain clock time
+      const beepOn = state.beep === 'on';
+      const lead = beepOn ? BEEP_LEAD_SEC : 0;
+      if (isFinalWait) return lead + Math.max(0, FANFARE_MIN_ONSET - (lead + waitSec)); // fanfare onset padding
+      return beepOn ? lead + END_BEEP.dur + BEEP_TAIL_SEC : 0;
+    }
+
+    function updateEstimates() {
+      if (!state.tracks.length) {
+        totalEstTimeEl.textContent = '00:00';
+        remainEstTimeEl.textContent = '00:00';
+        return;
+      }
+      let hasInfinite = false;
+      let totalSec = 0;
+      let remainSec = 0;
+      const beepOn = state.mode === 'shadow' && state.beep === 'on';
+      const endExtra = END_BEEP.dur + BEEP_TAIL_SEC;
+      const lastIdx = state.tracks.length - 1;
+      const extra = getCycleExtra();   // measured per-cycle transition overhead
+
+      state.tracks.forEach((t, idx) => {
+        const rep = getTrackRepeat(t);
+        if (rep === 0) {
+          hasInfinite = true;
+          return;
+        }
+        const isLast = idx === lastIdx;
+        const effDur = (t.duration || 0) / state.playbackRate;
+        const waitSec = getWaitSeconds(effDur);
+        const ovh = waitOverheadSec(waitSec, false);
+        const cycleSec = effDur + waitSec + ovh + extra;
+        // the very last wait of the whole session has no end beep/tail (fanfare takes over)
+        const finalAdj = (isLast && waitSec > 0) ? (ovh - waitOverheadSec(waitSec, true)) : 0;
+        const trackTotal = cycleSec * rep - finalAdj;
+        totalSec += trackTotal;
+
+        if (state.phase === 'finished') return;
+
+        if (idx > state.currentIndex) {
+          remainSec += trackTotal;
+        } else if (idx === state.currentIndex) {
+          const k = Math.max(0, rep - state.currentRep);   // full cycles after the current one
+          const curIsFinal = isLast && k === 0;
+          remainSec += k * cycleSec - ((isLast && k > 0 && waitSec > 0) ? (ovh - waitOverheadSec(waitSec, true)) : 0);
+
+          const ovhCur = waitOverheadSec(waitSec, curIsFinal);
+          const endBeepExtra = (beepOn && waitSec > 0 && !curIsFinal) ? endExtra : 0;
+          if (state.phase === 'playing' || (state.phase === 'paused' && state.pausedFromPhase === 'playing')) {
+            const curAudioRemain = Math.max(0, ((audio.duration || t.duration || 0) - audio.currentTime) / state.playbackRate);
+            remainSec += curAudioRemain + waitSec + ovhCur + extra;
+          } else if (state.phase === 'waiting') {
+            remainSec += Math.max(0, (waitEndEpochMs - Date.now()) / 1000) + endBeepExtra;
+          } else if (state.phase === 'paused' && state.pausedFromPhase === 'waiting') {
+            remainSec += Math.max(0, state.waitRemainingMs / 1000) + endBeepExtra;
+          } else {
+            remainSec += effDur + waitSec + ovhCur + extra;
+          }
+        }
+      });
+
+      if (hasInfinite) {
+        lastTotalSec = 0;
+        totalEstTimeEl.textContent = '∞ (무한 반복 포함)';
+        remainEstTimeEl.textContent = '∞';
+      } else {
+        lastTotalSec = totalSec;
+        totalEstTimeEl.textContent = formatSec(totalSec);
+        remainEstTimeEl.textContent = formatSec(remainSec);
+      }
+    }
+
+    // --- UI Progress & Wait Completion Checker ---
+    function syncVisualUI() {
+      if (state.phase === 'waiting') {
+        const remMs = Math.max(0, waitEndEpochMs - Date.now());
+        if (state.fanfareBaked && Date.now() >= waitEndEpochMs) {
+          finishAllTracks();
+          return;
+        }
+        if (Date.now() >= waitDeadlineEpochMs) {
+          finishWaitingAndAdvance();
+          return;
+        }
+        const elapsed = Math.max(0, Math.min(state.waitTotalMs, state.waitTotalMs - remMs));
+        const pct = state.waitTotalMs > 0 ? Math.min(100, (elapsed / state.waitTotalMs) * 100) : 100;
+        progressFill.classList.add('shadowing');
+        progressFill.style.width = `${pct}%`;
+        curTimeEl.textContent = formatSec(elapsed / 1000, true);
+        durTimeEl.textContent = formatSec(state.waitTotalMs / 1000, true);
+        updateEstimates();
+      } else if (state.phase === 'playing') {
+        const track = state.tracks[state.currentIndex];
+        const dur = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (track ? track.duration : 0);
+        const cur = audio.currentTime || 0;
+        progressFill.classList.remove('shadowing');
+        progressFill.style.width = dur > 0 ? `${Math.min(100, (cur / dur) * 100)}%` : '0%';
+        curTimeEl.textContent = formatSec(cur, true);
+        durTimeEl.textContent = formatSec(dur, true);
+        updateEstimates();
+      }
+    }
+
+    function startUiLoop() {
+      stopUiLoop();
+      state.uiTimerId = setInterval(syncVisualUI, 80);
+    }
+
+    function stopUiLoop() {
+      if (state.uiTimerId) {
+        clearInterval(state.uiTimerId);
+        state.uiTimerId = null;
+      }
+    }
+
+    // Immediate catch-up when screen turns back on
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        if (state.phase === 'waiting' && Date.now() >= waitDeadlineEpochMs) {
+          finishWaitingAndAdvance();
+          return;
+        }
+        if (state.phase === 'playing' && audio.paused) {
+          const playPromise = audio.play();
+          if (playPromise !== undefined) playPromise.catch(() => {});
+        }
+        updateStatusUI();
+        syncVisualUI();
+      }
+    });
+
+    function loadTrack(index, autoPlay = false) {
+      if (!autoAdvancing) { invalidateSession('중간에 파일을 직접 이동했어요'); cycleClean = false; } // manual jump => timing report no longer valid
+      clearWaitTimer();
+      state.fanfareBaked = false;
+      stopUiLoop();
+      if (!state.tracks.length) return;
+      state.currentIndex = Math.max(0, Math.min(index, state.tracks.length - 1));
+      state.currentRep = 1;
+      dlog('track', `${state.currentIndex + 1}/${state.tracks.length} auto=${autoAdvancing}`);
+      saveLibraryMeta();
+      const track = state.tracks[state.currentIndex];
+      audio.src = track.url;
+      audio.playbackRate = state.playbackRate;
+      audio.currentTime = 0;
+
+      updateMediaSession(track);
+      renderPlaylist();
+      updateStatusUI();
+      updateEstimates();
+
+      if (autoPlay) {
+        startPlayingAudio();
+      } else {
+        state.phase = 'idle';
+        updateStatusUI();
+      }
+    }
+
+    // Probed metadata duration can be inaccurate (e.g. VBR mp3); correct it from the decoder's real value
+    audio.addEventListener('durationchange', () => {
+      const t = state.tracks[state.currentIndex];
+      if (t && isFinite(audio.duration) && audio.duration > 0 && Math.abs(audio.duration - t.duration) > 0.05) {
+        t.duration = audio.duration;
+        updateEstimates();
+      }
+    });
+
+    let endedHandledForCycle = false;
+    audio.addEventListener('play', () => {
+      endedHandledForCycle = false;
+    });
+
+    function startPlayingAudio() {
+      if (!state.tracks.length) return;
+      clearWaitTimer();
+      state.fanfareBaked = false;
+      endedHandledForCycle = false;
+
+      const nowPerf = performance.now();
+      if (engineStart && cycleClean && cycleStartPerf !== null && cycleNominalSec > 0) {
+        recordCycleSample((nowPerf - cycleStartPerf) / 1000 - cycleNominalSec);
+      }
+      cycleClean = engineStart || audio.currentTime < 0.3;   // resuming mid-file is not a clean cycle
+      engineStart = false;
+      cycleStartPerf = nowPerf;
+      cycleNominalSec = 0;
+
+      if (sessionStartMs === null && state.currentIndex === 0 && state.currentRep === 1 && audio.currentTime < 0.3) {
+        updateEstimates();
+        sessionStartMs = performance.now();
+        sessionPredSec = lastTotalSec;
+        sessionPausedMs = 0; pauseStartMs = null; sessionInvalidWhy = '';
+      }
+
+      state.phase = 'playing';
+      audio.playbackRate = state.playbackRate;
+
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(err => { console.warn('Playback blocked:', err); dlog('play-rejected', `audio: ${err && err.name} ${err && err.message}`); });
+      }
+
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.playbackState = 'playing';
+      }
+      updateStatusUI();
+      startUiLoop();
+    }
+
+    audio.addEventListener('ended', () => {
+      if (state.phase !== 'playing' || endedHandledForCycle) return;
+      endedHandledForCycle = true;
+
+      const track = state.tracks[state.currentIndex];
+      if (isFinite(audio.duration) && audio.duration > 0 && Math.abs(audio.duration - track.duration) > 0.05) {
+        track.duration = audio.duration; // metadata guess (e.g. VBR mp3) replaced by the real length
+        saveLibraryMeta();
+        updateEstimates();
+      }
+      const effDur = ((isFinite(audio.duration) && audio.duration > 0 ? audio.duration : track.duration) || 0) / state.playbackRate;
+      const waitSec = getWaitSeconds(effDur);
+      cycleNominalSec = effDur + waitSec + waitOverheadSec(waitSec, false);
+
+      if (waitSec > 0) {
+        startWaitingPhase(waitSec * 1000);
+      } else {
+        advanceRepetitionOrTrack();
+      }
+    });
+
+    function startWaitingPhase(totalMs, resume = false) {
+      clearWaitTimer();
+      state.phase = 'waiting';
+      state.waitTotalMs = totalMs;
+      state.waitRemainingMs = totalMs;
+
+      const lastTrack = state.currentIndex === state.tracks.length - 1;
+      const targetRep = getTrackRepeat(state.tracks[state.currentIndex]);
+      const isFinal = lastTrack && targetRep !== 0 && state.currentRep >= targetRep;
+      // Listen mode: the wait is plain silence, so it is timed by the clock while the always-on
+      // carrier keeps the audio route (and Bluetooth link) awake. No clip swap => no pops/blips.
+      const clockWait = state.mode === 'listen';
+      state.clockWait = clockWait;
+      state.fanfareBaked = isFinal && !clockWait; // shadow mode: fanfare is baked into the last wait clip
+      dlog('wait', `${Math.round(totalMs)}ms idx=${state.currentIndex + 1} rep=${state.currentRep} final=${isFinal}`);
+
+      let wav;
+      if (clockWait) {
+        stopGapAudio();
+        wav = { leadMs: 0, onsetMs: totalMs, fileMs: totalMs };
+      } else {
+        wav = startGapAudio(totalMs, resume, isFinal); // native audio clock drives completion
+      }
+      const now = Date.now();
+      waitEndEpochMs = now + (state.fanfareBaked ? wav.onsetMs : wav.leadMs + totalMs);
+      waitDeadlineEpochMs = clockWait ? now + totalMs : now + wav.fileMs + 600;
+
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+      updateStatusUI();
+      startUiLoop();
+
+      // Backup only: JS timer (may be throttled with screen off). Must fire AFTER the clip
+      // fully ends so it never cuts the end beep.
+      waitCheckTimer = setTimeout(() => {
+        if (state.phase === 'waiting') finishWaitingAndAdvance();
+      }, clockWait ? totalMs : wav.fileMs + 600);
+    }
+
+    function finishWaitingAndAdvance() {
+      clearWaitTimer();
+      if (state.phase !== 'waiting') return;
+      advanceRepetitionOrTrack();
+    }
+
+    function advanceRepetitionOrTrack() {
+      engineStart = true;
+      const track = state.tracks[state.currentIndex];
+      const targetRep = getTrackRepeat(track);
+
+      if (targetRep === 0 || state.currentRep < targetRep) {
+        state.currentRep += 1;
+        audio.currentTime = 0;
+        startPlayingAudio();
+      } else {
+        if (state.currentIndex + 1 < state.tracks.length) {
+          autoAdvancing = true;
+          try { loadTrack(state.currentIndex + 1, true); } finally { autoAdvancing = false; }
+        } else {
+          engineStart = false;
+          finishAllTracks();
+        }
+      }
+    }
+
+    function finishAllTracks() {
+      fanfareActive = true; // set BEFORE stopPlayback so the carrier is not shut off right before the fanfare
+      clearTimeout(fanfareFailsafe);
+      fanfareFailsafe = setTimeout(() => { fanfareActive = false; syncKeepAlive(); }, 7000);
+      sessionReport = '';
+      resumeAccounting();
+      if (sessionStartMs !== null && sessionPredSec > 0) {
+        const actual = (performance.now() - sessionStartMs - sessionPausedMs) / 1000;
+        const diff = actual - sessionPredSec;
+        const pct = (diff / sessionPredSec) * 100;
+        const sg = diff >= 0 ? '+' : '−';
+        sessionReport = `예상 ${formatSec(sessionPredSec)} → 실제 ${formatSec(actual)} (${sg}${Math.abs(diff).toFixed(1)}초, ${sg}${Math.abs(pct).toFixed(1)}%)`;
+        if (sessionPausedMs > 1000) sessionReport += ` · 일시정지 ${Math.round(sessionPausedMs / 1000)}초 제외`;
+        const ce = getCycleExtra(), cn = calibSamples[state.mode].length;
+        if (cn >= 3) sessionReport += ` · 회당 전환 지연 평균 ${ce.toFixed(2)}초(${cn}회 측정, 다음 예상부터 반영)`;
+        console.log('[VoiceLoop] timing', sessionReport);
+        dlog('finish', sessionReport);
+      } else {
+        sessionReport = '측정 불가: ' + (sessionInvalidWhy || (sessionPredSec <= 0 ? '무한 반복이 포함돼 있어요' : '처음(1번 파일, 1회차)부터 시작해야 측정돼요')) + ' (처음부터 끝까지 한 번에 재생해야 비교돼요)';
+        dlog('finish', sessionReport);
+      }
+      sessionStartMs = null;
+      finishingNow = true;
+      const baked = state.fanfareBaked; // fanfare already part of the last wait clip?
+      state.fanfareBaked = false;
+      if (baked) {
+        // do NOT pause gapAudio: the fanfare is playing from it right now
+        if (waitCheckTimer) { clearTimeout(waitCheckTimer); waitCheckTimer = null; }
+        stopUiLoop();
+        audio.pause();
+        audio.currentTime = 0;
+        state.currentRep = 1;
+        state.waitRemainingMs = 0;
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+      } else {
+        stopPlayback();
+      }
+      state.phase = 'finished';
+      if (!baked) playFanfare(); // after stopPlayback (which pauses gapAudio)
+
+      // Final display: full bar, no stale per-file time, nothing remaining
+      progressFill.classList.remove('shadowing');
+      progressFill.style.width = '100%';
+      curTimeEl.textContent = '학습 완료';
+      durTimeEl.textContent = totalEstTimeEl.textContent;
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: '🎉 수고하셨습니다!',
+          artist: '보이스루프 · 전체 학습 완료',
+          album: '오프라인 어학 학습'
+        });
+        navigator.mediaSession.playbackState = 'playing';
+      }
+      try { if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]); } catch (e) {}
+      finishingNow = false;
+      updateStatusUI();
+      updateEstimates();
+    }
+
+    function togglePlayPause() {
+      if (!state.tracks.length) return;
+      cycleClean = false;
+      if (state.phase === 'finished') {
+        stopGapAudio();
+        loadTrack(0, true);
+        return;
+      }
+      if (state.phase === 'playing') {
+        pauseStartMs = performance.now();
+        audio.pause();
+        stopUiLoop();
+        state.pausedFromPhase = 'playing';
+        state.phase = 'paused';
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      } else if (state.phase === 'waiting') {
+        state.waitRemainingMs = Math.min(state.waitTotalMs || 500, Math.max(50, waitEndEpochMs - Date.now()));
+        clearWaitTimer();
+        stopUiLoop();
+        state.pausedFromPhase = 'waiting';
+        pauseStartMs = performance.now();
+        state.phase = 'paused';
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      } else if (state.phase === 'paused') {
+        resumeAccounting();
+        if (state.pausedFromPhase === 'waiting') {
+          startWaitingPhase(state.waitRemainingMs || 500, true);
+        } else {
+          startPlayingAudio();
+        }
+      } else {
+        startPlayingAudio();
+      }
+      updateStatusUI();
+    }
+
+    function stopPlayback() {
+      if (!finishingNow) invalidateSession('중간에 정지했어요');
+      clearWaitTimer();
+      state.fanfareBaked = false;
+      stopUiLoop();
+      audio.pause();
+      audio.currentTime = 0;
+      state.currentRep = 1;
+      state.phase = 'idle';
+      state.waitRemainingMs = 0;
+      progressFill.style.width = '0%';
+      progressFill.classList.remove('shadowing');
+      curTimeEl.textContent = '00:00.0';
+      durTimeEl.textContent = formatSec(audio.duration || 0, true);
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
+      updateStatusUI();
+      updateEstimates();
+    }
+
+    playPauseBtn.addEventListener('click', togglePlayPause);
+    stopBtn.addEventListener('click', stopPlayback);
+    prevBtn.addEventListener('click', () => {
+      if (!state.tracks.length) return;
+      const wasActive = (state.phase === 'playing' || state.phase === 'waiting');
+      loadTrack(Math.max(0, state.currentIndex - 1), wasActive);
+    });
+    nextBtn.addEventListener('click', () => {
+      if (!state.tracks.length) return;
+      const wasActive = (state.phase === 'playing' || state.phase === 'waiting');
+      loadTrack(Math.min(state.tracks.length - 1, state.currentIndex + 1), wasActive);
+    });
+
+    progressBar.addEventListener('click', (e) => {
+      cycleClean = false;
+      if (state.phase !== 'playing' && state.phase !== 'paused') return;
+      if (!audio.duration) return;
+      const rect = progressBar.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      audio.currentTime = ratio * audio.duration;
+      syncVisualUI();
+    });
+
+    function updateMediaSession(track) {
+      if (!('mediaSession' in navigator)) return;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.name,
+        artist: `보이스루프 (${state.mode === 'listen' ? '듣기 모드' : '따라하기 모드'})`,
+        album: '오프라인 어학 학습'
+      });
+      navigator.mediaSession.setActionHandler('play', () => {
+        if (state.phase !== 'playing' && state.phase !== 'waiting') togglePlayPause(); // also restarts from finished
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        if (state.phase === 'playing' || state.phase === 'waiting') togglePlayPause();
+      });
+      navigator.mediaSession.setActionHandler('stop', stopPlayback);
+      navigator.mediaSession.setActionHandler('previoustrack', () => prevBtn.click());
+      navigator.mediaSession.setActionHandler('nexttrack', () => nextBtn.click());
+    }
+
+    function updateStatusUI() {
+      const timingReportEl = document.getElementById('timingReport');
+      if (state.phase !== 'finished' && timingReportEl) timingReportEl.style.display = 'none';
+      const hasTracks = state.tracks.length > 0;
+      const track = hasTracks ? state.tracks[state.currentIndex] : null;
+      trackNameEl.textContent = track ? `${state.currentIndex + 1}. ${track.name}` : '음성 파일을 불러와 주세요';
+
+      const targetRep = track ? getTrackRepeat(track) : state.defaultRepeat;
+      const repLabel = targetRep === 0 ? '∞' : `${targetRep}회`;
+      repeatCounterEl.textContent = hasTracks ? `반복: ${state.currentRep} / ${repLabel}` : '반복: 0 / 0회';
+
+      phasePill.className = 'phase-pill';
+      if (state.phase === 'playing') {
+        phasePill.textContent = '🎧 원어민 음성 듣는 중';
+        phasePill.classList.add('listening');
+        playPauseIcon.innerHTML = ICON_PAUSE;
+        playPauseLabel.textContent = '일시정지';
+      } else if (state.phase === 'waiting') {
+        phasePill.textContent = state.mode === 'shadow' ? '🗣️ 지금 따라 말하세요!' : '⏳ 다음 반복 대기 중';
+        phasePill.classList.add('shadowing');
+        playPauseIcon.innerHTML = ICON_PAUSE;
+        playPauseLabel.textContent = '일시정지';
+      } else if (state.phase === 'paused') {
+        phasePill.textContent = '⏸ 일시정지됨';
+        playPauseIcon.innerHTML = ICON_PLAY;
+        playPauseLabel.textContent = '계속 재생';
+      } else if (state.phase === 'finished') {
+        phasePill.textContent = '🎉 수고하셨습니다!';
+        phasePill.classList.add('finished');
+        repeatCounterEl.textContent = `전체 ${state.tracks.length}개 파일 학습 완료`;
+        timingReportEl.textContent = sessionReport;
+        timingReportEl.style.display = sessionReport ? 'block' : 'none';
+        playPauseIcon.innerHTML = ICON_PLAY;
+        playPauseLabel.textContent = '처음부터 다시';
+      } else {
+        phasePill.textContent = '대기 중';
+        playPauseIcon.innerHTML = ICON_PLAY;
+        playPauseLabel.textContent = '재생';
+      }
+      syncKeepAlive();
+    }
+
+    let dragSrcIndex = null;
+
+    function renderPlaylist() {
+      trackCountEl.textContent = state.tracks.length;
+      playlistHint.style.display = state.tracks.length > 0 ? 'flex' : 'none';
+
+      if (!state.tracks.length) {
+        playlistEl.innerHTML = `<div style="text-align:center; color:var(--text-muted); padding:24px 0; font-size:0.85rem;">기기 내 MP3, M4A, WAV 파일을 선택하면 숫자 순서대로 자동 정렬됩니다.</div>`;
+        return;
+      }
+
+      playlistEl.innerHTML = '';
+      state.tracks.forEach((t, idx) => {
+        const item = document.createElement('div');
+        item.className = 'track-item' + (idx === state.currentIndex ? ' active' : '');
+        item.draggable = true;
+        item.dataset.index = idx;
+
+        item.addEventListener('dragstart', (e) => {
+          dragSrcIndex = idx;
+          item.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+        item.addEventListener('dragend', () => {
+          item.classList.remove('dragging');
+          document.querySelectorAll('.track-item').forEach(el => el.classList.remove('drag-over'));
+        });
+        item.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (dragSrcIndex !== idx) item.classList.add('drag-over');
+        });
+        item.addEventListener('dragleave', () => {
+          item.classList.remove('drag-over');
+        });
+        item.addEventListener('drop', (e) => {
+          e.preventDefault();
+          item.classList.remove('drag-over');
+          if (dragSrcIndex !== null && dragSrcIndex !== idx) {
+            moveTrack(dragSrcIndex, idx);
+          }
+          dragSrcIndex = null;
+        });
+
+        const orderCtrl = document.createElement('div');
+        orderCtrl.className = 'order-controls';
+        orderCtrl.addEventListener('click', e => e.stopPropagation());
+
+        const handle = document.createElement('span');
+        handle.className = 'drag-handle';
+        handle.textContent = '☰';
+        handle.title = '드래그하여 순서 변경';
+
+        handle.addEventListener('touchstart', () => {
+          dragSrcIndex = idx;
+          item.classList.add('dragging');
+        }, { passive: true });
+        handle.addEventListener('touchmove', (e) => {
+          if (dragSrcIndex === null) return;
+          const touch = e.touches[0];
+          const targetEl = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.track-item');
+          document.querySelectorAll('.track-item').forEach(el => el.classList.remove('drag-over'));
+          if (targetEl && Number(targetEl.dataset.index) !== dragSrcIndex) {
+            targetEl.classList.add('drag-over');
+          }
+        }, { passive: true });
+        handle.addEventListener('touchend', (e) => {
+          item.classList.remove('dragging');
+          const touch = e.changedTouches[0];
+          const targetEl = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.track-item');
+          document.querySelectorAll('.track-item').forEach(el => el.classList.remove('drag-over'));
+          if (targetEl && dragSrcIndex !== null) {
+            const targetIdx = Number(targetEl.dataset.index);
+            if (!isNaN(targetIdx) && targetIdx !== dragSrcIndex) {
+              moveTrack(dragSrcIndex, targetIdx);
+            }
+          }
+          dragSrcIndex = null;
+        });
+
+        const moveBtns = document.createElement('div');
+        moveBtns.className = 'move-btns';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'mini-icon-btn';
+        upBtn.textContent = '▲';
+        upBtn.title = '위로 이동';
+        upBtn.disabled = (idx === 0);
+        upBtn.addEventListener('click', () => moveTrack(idx, idx - 1));
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'mini-icon-btn';
+        downBtn.textContent = '▼';
+        downBtn.title = '아래로 이동';
+        downBtn.disabled = (idx === state.tracks.length - 1);
+        downBtn.addEventListener('click', () => moveTrack(idx, idx + 1));
+
+        moveBtns.appendChild(upBtn);
+        moveBtns.appendChild(downBtn);
+        orderCtrl.appendChild(handle);
+        orderCtrl.appendChild(moveBtns);
+
+        const info = document.createElement('div');
+        info.className = 'track-info';
+        info.innerHTML = `
+          <div class="track-title">${idx + 1}. ${escapeHtml(t.name)}</div>
+          <div class="track-meta">길이: ${t.duration > 0 ? formatSec(t.duration, true) : '계산 중...'}</div>
+        `;
+        info.addEventListener('click', () => loadTrack(idx, true));
+
+        const rightActions = document.createElement('div');
+        rightActions.className = 'track-right-actions';
+        rightActions.addEventListener('click', e => e.stopPropagation());
+
+        const repInput = document.createElement('input');
+        repInput.type = 'number';
+        repInput.min = '0';
+        repInput.max = '99';
+        repInput.className = 'track-rep-input';
+        repInput.title = '개별 반복 횟수 (0=무한, 비우면 기본값)';
+        repInput.placeholder = state.defaultRepeat === 0 ? '∞' : `${state.defaultRepeat}회`;
+        if (t.customRepeat !== null) repInput.value = t.customRepeat;
+        repInput.addEventListener('change', e => {
+          const val = e.target.value.trim();
+          t.customRepeat = val === '' ? null : Math.max(0, Number(val));
+          saveLibraryMeta();
+          updateStatusUI();
+          updateEstimates();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'del-track-btn';
+        delBtn.textContent = '✕';
+        delBtn.title = '이 파일 목록에서 삭제';
+        delBtn.setAttribute('aria-label', `${t.name} 삭제`);
+        delBtn.addEventListener('click', () => deleteTrack(idx));
+
+        rightActions.appendChild(repInput);
+        rightActions.appendChild(delBtn);
+
+        item.appendChild(orderCtrl);
+        item.appendChild(info);
+        item.appendChild(rightActions);
+        playlistEl.appendChild(item);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    syncSettingsUI();
+    updateStatusUI();
+    restoreLibrary();
+  </script>
+</body>
+</html>
