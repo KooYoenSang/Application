@@ -694,7 +694,7 @@
     </div>
 
     <div class="bg-note">
-      🔋 <strong>화면 꺼짐 연속 재생 엔진 (v21):</strong> HTML5 <code>&lt;audio&gt;</code> 네이티브 오디오 스레드로 문장 재생과 대기(무음) 구간까지 모두 처리하여, 화면이 꺼져도 OS 미디어 포커스가 유지되고 다음 반복과 다음 문장이 끊김 없이 재생됩니다.
+      🔋 <strong>화면 꺼짐 연속 재생 엔진 (v22):</strong> HTML5 <code>&lt;audio&gt;</code> 네이티브 오디오 스레드로 문장 재생과 대기(무음) 구간까지 모두 처리하여, 화면이 꺼져도 OS 미디어 포커스가 유지되고 다음 반복과 다음 문장이 끊김 없이 재생됩니다.
     </div>
   </div>
 
@@ -785,7 +785,7 @@
         document.getElementById('diagCopy').textContent = '복사됨 ✓';
         setTimeout(() => { document.getElementById('diagCopy').textContent = '복사'; }, 1500);
       });
-      document.getElementById('diagClear').addEventListener('click', () => { diagLines = []; try { localStorage.removeItem(DIAG_KEY); } catch (e) {} render(); });
+      document.getElementById('diagClear').addEventListener('click', () => { diagLines = []; diagPending = []; libTx('log', 'readwrite', tx => tx.objectStore('log').clear()).catch(() => {}); render(); });
     })();
 
     // --- Network Status Indicator ---
@@ -803,22 +803,69 @@
     window.addEventListener('offline', updateNetStatus);
     updateNetStatus();
 
-    // --- Diagnostic log (v21) ---
+    // --- Diagnostic log (v22) ---
     // Ring buffer persisted in localStorage so it survives the page being frozen/killed.
-    const DIAG_KEY = 'vl_diag_v1';
-    const DIAG_MAX = 500;
-    let diagLines = [];
-    try { diagLines = JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch (e) { diagLines = []; }
+    const DIAG_KEY = 'vl_diag_v1';          // legacy localStorage key (no longer used)
+    const DIAG_MAX = 1500;
+    let diagLines = [];                     // everything shown in the panel
+    let diagPending = [];                   // lines not yet written to IndexedDB
+    let diagFlushTimer = null;
+    let diagFlushCount = 0;
+    let diagScriptReady = false;            // set once the whole script has run (IndexedDB helpers exist)
+    try { localStorage.removeItem(DIAG_KEY); } catch (e) {}
+    // The log is appended to IndexedDB in small batches (<= ~1.5 s old) instead of rewriting a
+    // big localStorage string on every event: that was rate-limited by the browser, so the last
+    // minute before a crash used to be lost.
     function dlog(type, detail = '') {
       try {
         const d = new Date();
         const pad = (n, w = 2) => String(n).padStart(w, '0');
-        diagLines.push(`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)} ${type} ${String(detail).slice(0, 140)}`);
+        const line = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)} ${type} ${String(detail).slice(0, 140)}`;
+        diagLines.push(line);
         if (diagLines.length > DIAG_MAX) diagLines.splice(0, diagLines.length - DIAG_MAX);
-        localStorage.setItem(DIAG_KEY, JSON.stringify(diagLines));
+        diagPending.push(line);
+        if (diagPending.length > 3000) diagPending.splice(0, diagPending.length - 3000);
+        scheduleDiagFlush(/^(STALL|giveup|kick|PAGE-|SKIP|PREV-|lib-.*fail)/.test(type));
       } catch (e) {}
     }
-    dlog('=== 앱 시작', `v21 vis=${document.visibilityState} standalone=${window.matchMedia('(display-mode: standalone)').matches}`);
+    function scheduleDiagFlush(immediate) {
+      if (immediate && diagScriptReady) { clearTimeout(diagFlushTimer); diagFlushTimer = null; flushDiag(); return; }
+      if (diagFlushTimer) return;
+      diagFlushTimer = setTimeout(() => { diagFlushTimer = null; flushDiag(); }, 1500);
+    }
+    function flushDiag() {
+      if (!diagPending.length || typeof libTx !== 'function') return;
+      const batch = diagPending.splice(0);
+      libTx('log', 'readwrite', tx => tx.objectStore('log').add({ t: Date.now(), lines: batch }))
+        .then(() => { if (++diagFlushCount % 50 === 0) pruneDiag(); })
+        .catch(() => { diagPending = batch.concat(diagPending); });
+    }
+    function pruneDiag() {
+      libTx('log', 'readwrite', tx => {
+        const st = tx.objectStore('log');
+        const rq = st.getAllKeys();
+        rq.onsuccess = () => { const k = rq.result; if (k.length > 400) k.slice(0, k.length - 400).forEach(key => st.delete(key)); };
+        return rq;
+      }).catch(() => {});
+    }
+    async function loadDiagHistory() {
+      try {
+        const rows = await libTx('log', 'readonly', tx => tx.objectStore('log').getAll());
+        if (!rows || !rows.length) return;
+        const hist = [];
+        rows.forEach(r => { if (r && r.lines) hist.push(...r.lines); });
+        diagLines = hist.concat(diagLines).slice(-DIAG_MAX);
+      } catch (e) {}
+    }
+    dlog('=== 앱 시작', `v22 vis=${document.visibilityState} standalone=${window.matchMedia('(display-mode: standalone)').matches} mem=${navigator.deviceMemory || '?'}GB`);
+
+    // Did the previous run end while it was playing? (process killed / swiped away mid-session)
+    let crashedLast = false;
+    let lastRunningFlag = false;
+    try {
+      const pr = localStorage.getItem('vl_running') || '';
+      if (pr) { crashedLast = true; dlog('PREV-SESSION-ENDED-WHILE-RUNNING', `run flag set at ${new Date(Number(pr)).toLocaleTimeString()}`); }
+    } catch (e) {}
 
     // --- Pure HTML5 <audio> Engine (No Web Audio graph suspension in background) ---
     // Why v5 had the same freeze as v3:
@@ -835,7 +882,7 @@
     let waitDeadlineEpochMs = 0;  // fallback deadline (file end + margin); primary trigger is gapAudio 'ended'
     let waitCheckTimer = null;
 
-    // --- Silent-gap audio engine (v21) ---
+    // --- Silent-gap audio engine (v22) ---
     // Waiting gaps are played as real (near-silent) WAV audio through a native <audio> element,
     // so the OS keeps media focus and the page alive with the screen off. Completion is driven
     // by the media 'ended' event (native audio clock), not by JS timers, which get throttled.
@@ -984,7 +1031,7 @@
       } catch (e) { console.warn('Fanfare error:', e); }
     }
 
-    // --- Keep-alive carrier (v21) ---
+    // --- Keep-alive carrier (v22) ---
     // A looping, inaudible-but-not-silent track that plays for the whole session so the browser
     // always sees an audible media element, even in the instants between clips (Chrome with the
     // screen off). Its 'timeupdate' events (media clock, not JS timers) also act as a watchdog.
@@ -997,11 +1044,16 @@
 
     function ensureKeepAliveSrc() {
       if (keepAliveReady) return;
-      const rate = 8000, sec = 2, n = rate * sec; // 40 Hz x 2 s = whole cycles => seamless loop
+      // 40 Hz x 300 s = whole cycles. A long file means the loop point (which made the element
+      // re-buffer every ~2.5 s in the field logs) is reached only once per 5 minutes.
+      const rate = 4000, sec = 300, n = rate * sec;
       const buf = new ArrayBuffer(44 + n * 2);
-      const v = new DataView(buf);
-      writeWavHeader(v, n, rate);
-      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * SUB_TONE_HZ * i / rate) * SUB_TONE_AMP), true);
+      writeWavHeader(new DataView(buf), n, rate);
+      const cyc = rate / SUB_TONE_HZ;                    // 100 samples per cycle
+      const table = new Int16Array(cyc);
+      for (let i = 0; i < cyc; i++) table[i] = Math.round(Math.sin(2 * Math.PI * i / cyc) * SUB_TONE_AMP);
+      const arr = new Int16Array(buf, 44, n);            // little-endian on all phones
+      for (let i = 0; i < n; i++) arr[i] = table[i % cyc];
       keepAlive.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
       keepAliveReady = true;
     }
@@ -1019,7 +1071,7 @@
       }
     }
 
-    // --- Self-healing (v21) ---
+    // --- Self-healing (v22) ---
     // If the OS/browser pauses or stalls playback behind our back (screen off, audio-focus loss,
     // battery policies), try to resume a few times; if that keeps failing, show an honest
     // "paused" state so one tap on ▶ continues exactly where it stopped.
@@ -1052,6 +1104,38 @@
         p.then(() => dlog('recover-ok', label)).catch(err => dlog('recover-fail', `${label}: ${err && err.name} ${err && err.message}`));
       }
     }
+    // A track can be 'playing' (not paused) yet frozen: e.g. a Bluetooth route that never wakes.
+    // Escalate: nudge -> reload the file at the same position -> show an honest paused state.
+    let progLastT = -1, progLastAt = 0, stallLevel = 0, progKey = '';
+    function stallCheck(now) {
+      const key = `${state.currentIndex}:${state.currentRep}`;
+      const t = audio.currentTime;
+      if (key !== progKey || t !== progLastT) { progKey = key; progLastT = t; progLastAt = now; stallLevel = 0; return; }
+      const stuck = now - progLastAt;
+      if (stuck > 4000 && stallLevel === 0) {
+        stallLevel = 1; cycleClean = false;
+        dlog('STALL', `L1 nudge idx=${state.currentIndex + 1} t=${t.toFixed(1)} ready=${audio.readyState}`);
+        audio.pause(); tryPlay(audio, 'audio-nudge');
+      } else if (stuck > 9000 && stallLevel === 1) {
+        stallLevel = 2;
+        dlog('STALL', `L2 reload idx=${state.currentIndex + 1} t=${t.toFixed(1)}`);
+        reloadCurrentAudio();
+      } else if (stuck > 16000 && stallLevel === 2) {
+        stallLevel = 3;
+        giveUpRecovery('audio stalled 16s');
+      }
+    }
+    function reloadCurrentAudio() {
+      const tr = state.tracks[state.currentIndex];
+      if (!tr) return;
+      const t = audio.currentTime || 0;
+      audio.src = tr.url;
+      audio.playbackRate = state.playbackRate;
+      audio.addEventListener('loadedmetadata', () => {
+        try { if (t > 0.2 && isFinite(audio.duration) && t < audio.duration - 0.1) audio.currentTime = t; } catch (e) {}
+      }, { once: true });
+      tryPlay(audio, 'audio-reload');
+    }
     function kick(reason) {
       const now = Date.now();
       if (state.phase === 'playing') {
@@ -1061,6 +1145,8 @@
           recoverTimes.push(now); cycleClean = false;
           dlog('kick', `${reason}: audio paused -> play()`);
           tryPlay(audio, 'audio');
+        } else {
+          stallCheck(now);
         }
       } else if (state.phase === 'waiting') {
         if (state.fanfareBaked && now >= waitEndEpochMs) { finishAllTracks(); return; }
@@ -1081,18 +1167,18 @@
 
     // log + debounce-check unexpected element events
     [['audio', audio], ['gap', gapAudio], ['keep', keepAlive]].forEach(([nm, el]) => {
-      ['play', 'pause', 'ended', 'error', 'stalled', 'suspend', 'waiting', 'emptied', 'abort'].forEach(ev => {
+      ['play', 'playing', 'canplay', 'pause', 'ended', 'error', 'stalled', 'suspend', 'waiting', 'emptied', 'abort'].forEach(ev => {
         el.addEventListener(ev, () => {
-          if (ev === 'suspend' || ev === 'emptied' || ev === 'abort') { if (nm === 'keep') return; }
+          if (ev === 'suspend' || ev === 'emptied' || ev === 'abort' || ev === 'playing' || ev === 'canplay') { if (nm === 'keep') return; }
           dlog(`${nm}.${ev}`, ev === 'error' && el.error ? `code=${el.error.code} ${el.error.message || ''}` : `phase=${state.phase} idx=${state.currentIndex + 1} rep=${state.currentRep}`);
           if (ev === 'pause' || ev === 'error' || ev === 'stalled') setTimeout(() => kick(`${nm}.${ev}`), 400);
         });
       });
     });
-    document.addEventListener('visibilitychange', () => { dlog('visibility', document.visibilityState); kick('visibility'); });
-    document.addEventListener('freeze', () => dlog('PAGE-FREEZE', 'browser froze the page'));
+    document.addEventListener('visibilitychange', () => { dlog('visibility', document.visibilityState); if (document.visibilityState === 'hidden') scheduleDiagFlush(true); kick('visibility'); });
+    document.addEventListener('freeze', () => { dlog('PAGE-FREEZE', 'browser froze the page'); scheduleDiagFlush(true); });
     document.addEventListener('resume', () => { dlog('PAGE-RESUME', 'page resumed'); kick('resume'); });
-    window.addEventListener('pagehide', () => dlog('pagehide', ''));
+    window.addEventListener('pagehide', () => { dlog('pagehide', ''); scheduleDiagFlush(true); });
     window.addEventListener('pageshow', () => { dlog('pageshow', ''); kick('pageshow'); });
     setInterval(() => {
       const heap = (performance.memory && performance.memory.usedJSHeapSize) ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '-';
@@ -1334,7 +1420,7 @@
 
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-    // --- Saved library (v21) ---
+    // --- Saved library (v22) ---
     // Audio files are copied into the browser's IndexedDB so the list, order, per-file repeat
     // counts and the last position survive closing / killing the app.
     const LIB_DB = 'voiceloop-lib';
@@ -1342,11 +1428,12 @@
     function libDb() {
       if (libDbP) return libDbP;
       libDbP = new Promise((resolve, reject) => {
-        const r = indexedDB.open(LIB_DB, 1);
+        const r = indexedDB.open(LIB_DB, 2);
         r.onupgradeneeded = () => {
           const db = r.result;
-          db.createObjectStore('tracks', { keyPath: 'id' });
-          db.createObjectStore('meta');
+          if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+          if (!db.objectStoreNames.contains('log')) db.createObjectStore('log', { autoIncrement: true });
         };
         r.onsuccess = () => resolve(r.result);
         r.onerror = () => reject(r.error);
@@ -1634,7 +1721,7 @@
     // Extra real time that the beeps add to each shadowing wait (not part of the nominal wait):
     // start lead-in padding, plus (except on the very last wait, where the fanfare replaces it)
     // the end beep and its tail padding.
-    // --- Self-calibration of per-cycle transition overhead (v21) ---
+    // --- Self-calibration of per-cycle transition overhead (v22) ---
     // Every cycle (play -> [wait] -> next play) really takes a little longer than
     // "file length + wait": element start-up, 'ended' handling, clip swaps, Bluetooth, etc.
     // The app measures that extra time on uninterrupted cycles and adds it to all estimates.
@@ -2165,9 +2252,15 @@
         playPauseIcon.innerHTML = ICON_PLAY;
         playPauseLabel.textContent = '처음부터 다시';
       } else {
-        phasePill.textContent = '대기 중';
+        phasePill.textContent = crashedLast ? '⚠ 이전 재생이 중단됨 · ▶로 이어서' : '대기 중';
         playPauseIcon.innerHTML = ICON_PLAY;
         playPauseLabel.textContent = '재생';
+      }
+      const runningNow = state.phase === 'playing' || state.phase === 'waiting';
+      if (runningNow) crashedLast = false;
+      if (runningNow !== lastRunningFlag) {
+        lastRunningFlag = runningNow;
+        try { localStorage.setItem('vl_running', runningNow ? String(Date.now()) : ''); } catch (e) {}
       }
       syncKeepAlive();
     }
@@ -2328,7 +2421,9 @@
 
     syncSettingsUI();
     updateStatusUI();
+    diagScriptReady = true;
     restoreLibrary();
+    loadDiagHistory();
   </script>
 </body>
 </html>
