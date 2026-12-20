@@ -694,7 +694,7 @@
     </div>
 
     <div class="bg-note">
-      🔋 <strong>화면 꺼짐 연속 재생 엔진 (v22):</strong> HTML5 <code>&lt;audio&gt;</code> 네이티브 오디오 스레드로 문장 재생과 대기(무음) 구간까지 모두 처리하여, 화면이 꺼져도 OS 미디어 포커스가 유지되고 다음 반복과 다음 문장이 끊김 없이 재생됩니다.
+      🔋 <strong>화면 꺼짐 연속 재생 엔진 (v23):</strong> HTML5 <code>&lt;audio&gt;</code> 네이티브 오디오 스레드로 문장 재생과 대기(무음) 구간까지 모두 처리하여, 화면이 꺼져도 OS 미디어 포커스가 유지되고 다음 반복과 다음 문장이 끊김 없이 재생됩니다.
     </div>
   </div>
 
@@ -803,7 +803,7 @@
     window.addEventListener('offline', updateNetStatus);
     updateNetStatus();
 
-    // --- Diagnostic log (v22) ---
+    // --- Diagnostic log (v23) ---
     // Ring buffer persisted in localStorage so it survives the page being frozen/killed.
     const DIAG_KEY = 'vl_diag_v1';          // legacy localStorage key (no longer used)
     const DIAG_MAX = 1500;
@@ -825,7 +825,7 @@
         if (diagLines.length > DIAG_MAX) diagLines.splice(0, diagLines.length - DIAG_MAX);
         diagPending.push(line);
         if (diagPending.length > 3000) diagPending.splice(0, diagPending.length - 3000);
-        scheduleDiagFlush(/^(STALL|giveup|kick|PAGE-|SKIP|PREV-|lib-.*fail)/.test(type));
+        scheduleDiagFlush(/^(STALL|FROZE|giveup|kick|PAGE-|SKIP|PREV-|lib-.*fail)/.test(type));
       } catch (e) {}
     }
     function scheduleDiagFlush(immediate) {
@@ -857,7 +857,7 @@
         diagLines = hist.concat(diagLines).slice(-DIAG_MAX);
       } catch (e) {}
     }
-    dlog('=== 앱 시작', `v22 vis=${document.visibilityState} standalone=${window.matchMedia('(display-mode: standalone)').matches} mem=${navigator.deviceMemory || '?'}GB`);
+    dlog('=== 앱 시작', `v23 vis=${document.visibilityState} standalone=${window.matchMedia('(display-mode: standalone)').matches} mem=${navigator.deviceMemory || '?'}GB`);
 
     // Did the previous run end while it was playing? (process killed / swiped away mid-session)
     let crashedLast = false;
@@ -882,7 +882,7 @@
     let waitDeadlineEpochMs = 0;  // fallback deadline (file end + margin); primary trigger is gapAudio 'ended'
     let waitCheckTimer = null;
 
-    // --- Silent-gap audio engine (v22) ---
+    // --- Silent-gap audio engine (v23) ---
     // Waiting gaps are played as real (near-silent) WAV audio through a native <audio> element,
     // so the OS keeps media focus and the page alive with the screen off. Completion is driven
     // by the media 'ended' event (native audio clock), not by JS timers, which get throttled.
@@ -1031,7 +1031,7 @@
       } catch (e) { console.warn('Fanfare error:', e); }
     }
 
-    // --- Keep-alive carrier (v22) ---
+    // --- Keep-alive carrier (v23) ---
     // A looping, inaudible-but-not-silent track that plays for the whole session so the browser
     // always sees an audible media element, even in the instants between clips (Chrome with the
     // screen off). Its 'timeupdate' events (media clock, not JS timers) also act as a watchdog.
@@ -1044,16 +1044,14 @@
 
     function ensureKeepAliveSrc() {
       if (keepAliveReady) return;
-      // 40 Hz x 300 s = whole cycles. A long file means the loop point (which made the element
-      // re-buffer every ~2.5 s in the field logs) is reached only once per 5 minutes.
-      const rate = 4000, sec = 300, n = rate * sec;
+      // 40 Hz x 2 s = whole cycles => seamless loop. NOTE: this exact short loop is what ran
+      // 90+ files without the page freezing; a 5-minute file (v23) froze the page every few
+      // minutes with the screen off, so do not "improve" this.
+      const rate = 8000, sec = 2, n = rate * sec;
       const buf = new ArrayBuffer(44 + n * 2);
-      writeWavHeader(new DataView(buf), n, rate);
-      const cyc = rate / SUB_TONE_HZ;                    // 100 samples per cycle
-      const table = new Int16Array(cyc);
-      for (let i = 0; i < cyc; i++) table[i] = Math.round(Math.sin(2 * Math.PI * i / cyc) * SUB_TONE_AMP);
-      const arr = new Int16Array(buf, 44, n);            // little-endian on all phones
-      for (let i = 0; i < n; i++) arr[i] = table[i % cyc];
+      const v = new DataView(buf);
+      writeWavHeader(v, n, rate);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * SUB_TONE_HZ * i / rate) * SUB_TONE_AMP), true);
       keepAlive.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
       keepAliveReady = true;
     }
@@ -1071,7 +1069,7 @@
       }
     }
 
-    // --- Self-healing (v22) ---
+    // --- Self-healing (v23) ---
     // If the OS/browser pauses or stalls playback behind our back (screen off, audio-focus loss,
     // battery policies), try to resume a few times; if that keeps failing, show an honest
     // "paused" state so one tap on ▶ continues exactly where it stopped.
@@ -1136,8 +1134,13 @@
       }, { once: true });
       tryPlay(audio, 'audio-reload');
     }
+    let lastKickAt = 0;
     function kick(reason) {
       const now = Date.now();
+      if (lastKickAt && now - lastKickAt > 5000 && (state.phase === 'playing' || state.phase === 'waiting')) {
+        dlog('FROZE', `no JS tick for ${now - lastKickAt}ms while ${state.phase} idx=${state.currentIndex + 1}`);
+      }
+      lastKickAt = now;
       if (state.phase === 'playing') {
         if (audio.ended) { dlog('kick', `${reason}: ended was missed`); audio.dispatchEvent(new Event('ended')); return; }
         if (audio.paused) {
@@ -1420,7 +1423,7 @@
 
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-    // --- Saved library (v22) ---
+    // --- Saved library (v23) ---
     // Audio files are copied into the browser's IndexedDB so the list, order, per-file repeat
     // counts and the last position survive closing / killing the app.
     const LIB_DB = 'voiceloop-lib';
@@ -1721,7 +1724,7 @@
     // Extra real time that the beeps add to each shadowing wait (not part of the nominal wait):
     // start lead-in padding, plus (except on the very last wait, where the fanfare replaces it)
     // the end beep and its tail padding.
-    // --- Self-calibration of per-cycle transition overhead (v22) ---
+    // --- Self-calibration of per-cycle transition overhead (v23) ---
     // Every cycle (play -> [wait] -> next play) really takes a little longer than
     // "file length + wait": element start-up, 'ended' handling, clip swaps, Bluetooth, etc.
     // The app measures that extra time on uninterrupted cycles and adds it to all estimates.
@@ -1755,6 +1758,7 @@
 
     // Session timing report (predicted vs actual), shown on the completion screen
     let lastTotalSec = 0;          // latest predicted total (seconds); 0 when infinite/unknown
+    let lastRemainSec = 0;         // latest predicted remaining time (seconds)
     let sessionStartMs = null;     // performance.now() when a full run from the beginning started
     let sessionPredSec = 0;
     let sessionReport = '';
@@ -1830,10 +1834,12 @@
 
       if (hasInfinite) {
         lastTotalSec = 0;
+        lastRemainSec = 0;
         totalEstTimeEl.textContent = '∞ (무한 반복 포함)';
         remainEstTimeEl.textContent = '∞';
       } else {
         lastTotalSec = totalSec;
+        lastRemainSec = remainSec;
         totalEstTimeEl.textContent = formatSec(totalSec);
         remainEstTimeEl.textContent = formatSec(remainSec);
       }
@@ -1899,6 +1905,7 @@
     });
 
     function loadTrack(index, autoPlay = false) {
+      if (state.phase === 'finished') state.phase = 'idle';
       if (!autoAdvancing) { invalidateSession('중간에 파일을 직접 이동했어요'); cycleClean = false; } // manual jump => timing report no longer valid
       clearWaitTimer();
       state.fanfareBaked = false;
@@ -1955,10 +1962,13 @@
       cycleStartPerf = nowPerf;
       cycleNominalSec = 0;
 
-      if (sessionStartMs === null && state.currentIndex === 0 && state.currentRep === 1 && audio.currentTime < 0.3) {
+      if (sessionStartMs === null && state.currentRep === 1 && audio.currentTime < 0.3) {
+        const prevPhase = state.phase;
+        state.phase = 'idle';            // estimate "from the start of this file"
         updateEstimates();
+        state.phase = prevPhase;
         sessionStartMs = performance.now();
-        sessionPredSec = lastTotalSec;
+        sessionPredSec = lastRemainSec;
         sessionPausedMs = 0; pauseStartMs = null; sessionInvalidWhy = '';
       }
 
@@ -2080,7 +2090,7 @@
         console.log('[VoiceLoop] timing', sessionReport);
         dlog('finish', sessionReport);
       } else {
-        sessionReport = '측정 불가: ' + (sessionInvalidWhy || (sessionPredSec <= 0 ? '무한 반복이 포함돼 있어요' : '처음(1번 파일, 1회차)부터 시작해야 측정돼요')) + ' (처음부터 끝까지 한 번에 재생해야 비교돼요)';
+        sessionReport = '측정 불가: ' + (sessionInvalidWhy || (sessionPredSec <= 0 ? '무한 반복이 포함돼 있어요' : '파일의 처음부터 재생을 시작해야 측정돼요')) + ' (중간에 멈추지 않고 한 번에 재생해야 비교돼요)';
         dlog('finish', sessionReport);
       }
       sessionStartMs = null;
